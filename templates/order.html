@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}Order | Blue Savannah Food Court{% endblock %}
+
+{% block content %}
+<section class="form-box order-box">
+    <h1>Place an Order</h1>
+
+    {% if message %}<p class="success">{{ message }}</p>{% endif %}
+    {% if order_id %}<p><a class="btn" href="/track/{{ order_id }}">Track my order</a> </p>{% endif %}
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+    <form method="POST">
+        {% for group in menu %}
+            <h3 class="category">{{ group.category }}</h3>
+            {% for dish in group.dishes %}
+            <div class="menu-item">
+                <div>
+                    <strong>{{ dish.name }}</strong>
+                    <p>MK {{ "{:,}".format(dish.price) }}</p>
+                </div>
+                <input class="qty" type="number" min="0" max="20" value="0"
+                       name="qty_{{ dish.id }}" data-price="{{ dish.price }}">
+            </div>
+            {% endfor %}
+        {% endfor %}
+
+        <p class="total">Total: <span id="total">MK 0</span></p>
+
+        <label>Full name *</label>
+        <input type="text" name="name" required>
+
+        <label>Phone number *</label>
+        <input type="tel" name="phone" required>
+
+        <label>Service</label>
+        <select name="service" id="service">
+            <option>Pickup</option>
+            <option>Eat in</option>
+            <option>Delivery</option>
+        </select>
+        <div id="address-box" style="display:none;">
+            <label>Delivery address *</label>
+            <textarea name="address" rows="2" placeholder="Area, street, lamdmark"></textarea>
+        </div>
+        <button type="submit" class="btn">Place Order</button>
+    </form>
+</section>
+
+<script>
+    const inputs = document.querySelectorAll(".qty");
+    const totalEl = document.getElementById("total");
+
+    function updateTotal() {
+        let total = 0;
+        inputs.forEach(function (input) {
+            total += (parseInt(input.value) || 0) * parseInt(input.dataset.price);
+        });
+        totalEl.textContent = "MK " + total.toLocaleString();
+    }
+
+    inputs.forEach(function (input) {
+        input.addEventListener("input", updateTotal);
+    });
+    const service = document.getElementById("service");
+    const addressBox = document.getElementById("address-box");
+    function toggleAddress() {
+          addressBox.style.display = service.value == "Delivery" ? "block" : "none":
+    }
+    service.addEventListener("change", toggleAddress);
+    toggleAddresss();
+</script>
+{% endblock %}

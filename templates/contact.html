@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}Contact | Blue Savannah Food Court{% endblock %}
+
+{% block content %}
+<section class="info-box">
+    <h1>Contact Us</h1>
+    <p><strong>Phone:</strong> {{ info.phone }}</p>
+    <p><strong>Email:</strong> {{ info.email }}</p>
+    <p><strong>Address:</strong> {{ info.address }}</p>
+</section>
+
+<section class="form-box">
+    <h2>Send us a message</h2>
+
+    {% if message %}<p class="success">{{ message }}</p>{% endif %}
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+    <form method="POST">
+        <label>Your name *</label>
+        <input type="text" name="name" required>
+
+        <label>Email (optional)</label>
+        <input type="email" name="email">
+
+        <label>Message *</label>
+        <textarea name="text" rows="5" required></textarea>
+
+        <button type="submit" class="btn">Send Message</button>
+    </form>
+</section>
+{% endblock %}

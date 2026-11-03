@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}Menu & Details | Blue Savannah Food Court{% endblock %}
+
+{% block content %}
+<section class="info-box">
+    <h1>About Us</h1>
+    <p>{{ info.about }}</p>
+    <p><strong>Opening hours:</strong> {{ info.hours }}</p>
+    <p><strong>Location:</strong> {{ info.location }}</p>
+</section>
+
+<section class="menu">
+    <h2>Our Menu</h2>
+    {% for group in menu %}
+    <h3 class="category">{{ group.category }}</h3>
+    {% for item in group.dishes %}
+    <div class="menu-item">
+        {% if item.image %}
+        <img class="dish-img" src="{{ url_for('static', filename= item.image) }}" alt="{{ item.name }}">
+        {% endif %}
+        <div class="dish-text">
+            <strong>{{ item.name }}</strong>
+            <p>{{ item.desc }}</p>
+        </div>
+        <span class="price">MK {{ "{:,}".format(item.price) }}</span>
+    </div>
+
+    {% endfor %}
+    {% endfor %}
+</section>
+{% endblock %}

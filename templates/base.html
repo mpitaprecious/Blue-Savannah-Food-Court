@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Blue Savannah Food Court{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <header>
+        <a class="logo" href="/">Blue Savannah Food Court</a>
+        <nav>
+            <a href="/">Home</a>
+            <a href="/details">Menu & Details</a>
+            <a href="/booking">Booking</a>
+            <a href="/order">Order</a>
+            <a href="/track">Track Order</a>
+            <a href="/contact">Contact</a>
+        </nav>
+    </header>
+
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer>
+        <p>&copy; 2026 Blue Savannah Food Court. Malawian &amp; Indian flavours.</p>
+    </footer>
+<a class="whatsapp" target="_blank"
+   href="https://wa.me/{{ whatsapp }}?text=Hello%20Bluet%20Savannah%20Food%Court">
+    Chat on WhatsApp
+</a>
+</body>
+</html>

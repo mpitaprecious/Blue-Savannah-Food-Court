@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="hero">
+    <h1>Welcome to Blue Savannah Food Court</h1>
+    <p>Malawian favourites meet Indian flavours, all in one place.</p>
+    <a class="btn" href="/order">Order Now</a>
+    <a class="btn btn-light" href="/booking">Book a Table</a>
+</section>
+
+<section class="featured">
+    <h2>Our Favourites</h2>
+    <div class="cards">
+        {% for item in featured %}
+        <div class="card">
+            <h3>{{ item }}</h3>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

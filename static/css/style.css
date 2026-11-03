@@ -1,0 +1,259 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+    font-family: Arial, sans-serif;
+    color: #333;
+    background: #fffaf3;
+}
+
+header {
+    background: #c0392b;
+    color: white;
+    padding: 15px 30px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+header .logo {
+    color: white;
+    font-size: 1.4rem;
+    font-weight: bold;
+    text-decoration: none;
+}
+
+nav a {
+    color: white;
+    text-decoration: none;
+    margin-left: 18px;
+}
+
+nav a:hover { text-decoration: underline; }
+
+main { min-height: 70vh; padding: 20px; }
+
+.hero {
+    text-align: center;
+    padding: 60px 20px;
+    background: #f39c12;
+    color: white;
+    border-radius: 10px;
+}
+
+.hero h1 { font-size: 2.2rem; margin-bottom: 10px; }
+.hero p { margin-bottom: 20px; }
+
+.btn {
+    display: inline-block;
+    background: #c0392b;
+    color: white;
+    padding: 10px 20px;
+    border-radius: 6px;
+    text-decoration: none;
+    margin: 5px;
+}
+
+.btn-light { background: white; color: #c0392b; }
+
+.featured { margin-top: 30px; text-align: center; }
+
+.cards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+    justify-content: center;
+    margin-top: 15px;
+}
+
+.card {
+    background: white;
+    padding: 25px;
+    width: 200px;
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+}
+
+footer {
+    background: #333;
+    color: white;
+    text-align: center;
+    padding: 15px;
+}
+
+.info-box {
+    background: white;
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+    max-width: 800px;
+    margin: 0 auto 30px;
+}
+
+.info-box p { margin-top: 8px; }
+
+.menu { max-width: 800px; margin: 0 auto; }
+
+.category {
+    color: #c0392b;
+    margin-top: 25px;
+    border-bottom: 2px solid #f39c12;
+    padding-bottom: 5px;
+}
+
+.menu-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid #eee;
+}
+
+.menu-item p { font-size: 0.9rem; color: #777; }
+
+.price { font-weight: bold; color: #c0392b; white-space: nowrap; }
+
+
+.form-box {
+    background: white;
+    max-width: 500px;
+    margin: 0 auto;
+    padding: 25px;
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+}
+
+.form-box label { display: block; margin-top: 12px; font-weight: bold; }
+
+.form-box input, .form-box textarea {
+    width: 100%;
+    padding: 9px;
+    margin-top: 5px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+    font-size: 1rem;
+}
+
+.form-box button { margin-top: 18px; border: none; cursor: pointer; font-size: 1rem; }
+
+.success { background: #d4edda; color: #155724; padding: 10px; border-radius: 5px; margin: 10px 0; }
+.error { background: #f8d7da; color: #721c24; padding: 10px; border-radius: 5px; margin: 10px 0; }
+
+
+.order-box { max-width: 700px; }
+
+.form-box .qty { width: 80px; margin-top: 0; text-align: center; }
+
+.form-box select {
+    width: 100%;
+    padding: 9px;
+    margin-top: 5px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+    font-size: 1rem;
+}
+
+.total {
+    font-size: 1.3rem;
+    font-weight: bold;
+    color: #c0392b;
+    margin-top: 20px;
+    text-align: right;
+}
+
+.admin { max-width: 1000px; margin: 0 auto; }
+.admin h2 { margin-top: 30px; color: #c0392b; }
+.table-wrap { overflow-x: auto; }
+
+table { width: 100%; border-collapse: collapse; background: white; margin-top: 10px; }
+th, td { padding: 10px; border: 1px solid #ddd; text-align: left; }
+th { background: #f39c12; color: white; }
+
+.whatsapp {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #25d366;
+    color: white;
+    padding: 12px 18px;
+    border-radius: 30px;
+    text-decoration: none;
+    font-weight: bold;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.3);
+    z-index: 100;
+}
+
+.dish-img {
+    width: 80px;
+    height: 80px;
+    object-fit: cover;
+    border-radius: 8px;
+    margin-right: 15px;
+}
+
+.dish-text { flex: 1; }
+
+
+@media (max-width: 600px) {
+    header {
+      flex-direction: column;
+      text-align: center;
+      gap: 10px;
+    }
+    nav a {
+      display: inline-book;
+      margin: 4px 8px;
+    }
+
+    main { padding: 12px; }
+    .hero { padding: 35px 15px; }
+    .hero h1 { font-size: 1.6rem; }
+
+    .card { width: 100%; }
+
+    .menu-item { flex-wrap: wrap; }
+    .dish-img { width: 64px; height: 64px; margin-right: 10px; }
+
+    .whatsapp {
+        bottom: 12px;
+        right: 12px;
+        padding: 10px 14px;
+        font-size: 0.9rem;
+    }
+
+}
+
+.add-dish { margin: 20px 0; max-width: 500px; }
+
+.dish-edit {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    background: white;
+    padding: 10px;
+    margin-top: 10px;
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+}
+
+.dish-edit form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; flex: 1; }
+
+.dish-edit input[type=text],
+.dish-edit input[type=number] {
+    padding: 8px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+}
+
+.dish-edit input[name=price] { width: 100px; }
+
+
+.steps { list-style: none; margin: 20px 0; }
+.steps li { padding: 10px 14px; margin-bottom: 6px; border-radius: 6px; background: #eee; color: #777; }
+.steps li.done { background: #d4edda; color: #155724; }
+.steps li.done::before { content: "\2713  "; }
+.steps li.current { background: #f39c12; color: white; font-weight: bold; }
+.hint { color: #777; font-size: 0.9rem; }
+
+.admin select { padding: 6px; border: 1px solid #ccc; border-radius: 5px; }

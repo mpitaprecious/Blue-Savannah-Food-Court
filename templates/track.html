@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}Track Order | Blue Savannah Food Court{% endblock %}
+
+{% block content %}
+<section class="form-box">
+    <h1>Track Your Order</h1>
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+    {% if order %}
+        <p><strong>Order code:</strong> {{ order.id }}</p>
+        <p><strong>Service:</strong> {{ order.service }}</p>
+        <p><strong>Items:</strong> {{ order['items'] }}</p>
+        <p><strong>Total:</strong> MK {{ order.total }}</p>
+
+        <ul class="steps">
+            {% for step in order_progress(order) %}
+            <li class="{{ step.state }}">{{ step.label }}</li>
+            {% endfor %}
+        </ul>
+        <p class="hint">This page refreshes by itself every 30 seconds.</p>
+        <script>setTimeout(function () { location.reload(); }, 30000);</script>
+    {% endif %}
+
+    <h2>Find an order</h2>
+    <form method="POST" action="/track">
+        <label>Order code</label>
+        <input type="text" name="code" required>
+        <button type="submit" class="btn">Track</button>
+    </form>
+</section>
+{% endblock %}

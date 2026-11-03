@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Menu{% endblock %}
+
+{% block content %}
+<section class="admin">
+    <h1>Manage Menu</h1>
+    <a href="/admin">&larr; Back to dashboard</a>
+
+    {% with messages = get_flashed_messages() %}
+        {% for m in messages %}<p class="success">{{ m }}</p>{% endfor %}
+    {% endwith %}
+
+    <div class="form-box add-dish">
+        <h2>Add a dish</h2>
+        <form method="POST" action="/admin/menu/add" enctype="multipart/form-data">
+            <label>Category *</label>
+            <input type="text" name="category" list="cats" required>
+            <datalist id="cats">
+                {% for g in menu %}<option value="{{ g.category }}">{% endfor %}
+            </datalist>
+
+            <label>Dish name *</label>
+            <input type="text" name="name" required>
+
+            <label>Description</label>
+            <input type="text" name="desc">
+
+            <label>Price (MK) *</label>
+            <input type="number" name="price" min="1" required>
+
+            <label>Picture (PNG, JPG or WEBP)</label>
+            <input type="file" name="image" accept="image/*">
+
+            <button type="submit" class="btn">Add dish</button>
+        </form>
+    </div>
+
+    {% for group in menu %}
+    <h2>{{ group.category }}</h2>
+    {% for dish in group.dishes %}
+    <div class="dish-edit">
+        {% if dish.image %}
+        <img class="dish-img" src="{{ url_for('static', filename=dish.image) }}" alt="">
+        {% endif %}
+        <form method="POST" action="/admin/menu/{{ dish.id }}/update" enctype="multipart/form-data">
+            <input type="text" name="name" value="{{ dish.name }}" required>
+            <input type="text" name="desc" value="{{ dish.desc }}">
+            <input type="number" name="price" value="{{ dish.price }}" min="1" required>
+            <input type="file" name="image" accept="image/*">
+            <button class="btn-small btn-ok">Save</button>
+        </form>
+        <form method="POST" action="/admin/menu/{{ dish.id }}/delete"
+              onsubmit="return confirm('Delete this dish?')">
+            <button class="btn-small btn-danger">Delete</button>
+        </form>
+    </div>
+    {% endfor %}
+    {% endfor %}
+</section>
+{% endblock %}
