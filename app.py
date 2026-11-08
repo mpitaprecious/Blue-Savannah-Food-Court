@@ -14,7 +14,7 @@ app.secret_key = os.environ.get("SECRET_KEY", "dev-only-key")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD")
 app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024 # MAX UPLOAD 8MB
 
-WHATSAPP_NUMBER = "265999676213"   # your real number, international format
+WHATSAPP_NUMBER = "265883341565"   # your real number, international format
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 BOOKINGS_FILE =os.path.join(BASE_DIR, "bookings.csv")
 ORDERS_FILE =os.path.join(BASE_DIR, "orders.csv")
@@ -103,9 +103,9 @@ INFO = {
 }
 
 CONTACT = {
-    "phone": "+265 000 000 000",
+    "phone": "+265 999 676 213",
     "email": "info@bluesavannahfoodcourt.com",
-    "address": "Your address here",
+    "address": "Mangochi Town",
 }
 
 ORDER_FIELDS = ["id", "created", "name", "phone", "service", "address", "items", "total", "status"]

@@ -7,7 +7,7 @@
     <h1>Place an Order</h1>
 
     {% if message %}<p class="success">{{ message }}</p>{% endif %}
-    {% if order_id %}<p><a class="btn" href="/track/{{ order_id }}">Track my order</a> </p>{% endif %}
+    {% if order_id %}<p><a class="btn" href="/track/{{ order_id }}">Track my order</a></p>{% endif %}
     {% if error %}<p class="error">{{ error }}</p>{% endif %}
 
     <form method="POST">
@@ -39,10 +39,12 @@
             <option>Eat in</option>
             <option>Delivery</option>
         </select>
+
         <div id="address-box" style="display:none;">
             <label>Delivery address *</label>
-            <textarea name="address" rows="2" placeholder="Area, street, lamdmark"></textarea>
+            <textarea name="address" rows="2" placeholder="Area, street, landmark"></textarea>
         </div>
+
         <button type="submit" class="btn">Place Order</button>
     </form>
 </section>
@@ -50,6 +52,8 @@
 <script>
     const inputs = document.querySelectorAll(".qty");
     const totalEl = document.getElementById("total");
+    const serviceSelect = document.getElementById("service");
+    const addressBox = document.getElementById("address-box");
 
     function updateTotal() {
         let total = 0;
@@ -59,15 +63,14 @@
         totalEl.textContent = "MK " + total.toLocaleString();
     }
 
+    function toggleAddress() {
+        addressBox.style.display = serviceSelect.value === "Delivery" ? "block" : "none";
+    }
+
     inputs.forEach(function (input) {
         input.addEventListener("input", updateTotal);
     });
-    const service = document.getElementById("service");
-    const addressBox = document.getElementById("address-box");
-    function toggleAddress() {
-          addressBox.style.display = service.value == "Delivery" ? "block" : "none":
-    }
-    service.addEventListener("change", toggleAddress);
-    toggleAddresss();
+    serviceSelect.addEventListener("change", toggleAddress);
+    toggleAddress();
 </script>
 {% endblock %}

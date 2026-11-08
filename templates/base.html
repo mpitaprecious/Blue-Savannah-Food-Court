@@ -5,10 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Blue Savannah Food Court{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='images/logo.png') }}">
 </head>
 <body>
     <header>
-        <a class="logo" href="/">Blue Savannah Food Court</a>
+        <a class="logo" href="/">
+            <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Blue Savannah Food Court logo">
+        </a>
         <nav>
             <a href="/">Home</a>
             <a href="/details">Menu & Details</a>
@@ -24,7 +27,7 @@
     </main>
 
     <footer>
-        <p>&copy; 2026 Blue Savannah Food Court. Malawian &amp; Indian flavours.</p>
+        <p>&copy; 2026 Blue Savannah Food Court. Malawian &amp; Indian flavours. &middot; Made to make it for you</p>
     </footer>
 <a class="whatsapp" target="_blank"
    href="https://wa.me/{{ whatsapp }}?text=Hello%20Bluet%20Savannah%20Food%Court">
