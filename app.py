@@ -7,7 +7,9 @@ from functools import wraps
 from datetime import datetime
 from unittest.mock import DEFAULT
 
-from flask import Flask, render_template, request, session, redirect, url_for, flash
+from flask import Flask, render_template, request, session, redirect, url_for, flash, Response, abort
+from fpdf import FPDF
+
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "dev-only-key")
@@ -102,13 +104,24 @@ INFO = {
     "about": "Blue Savannah Food Court brings Malawian and Indian flavours together under one roof.",
 }
 
-CONTACT = {
-    "phone": "+265 999 676 213",
-    "email": "info@bluesavannahfoodcourt.com",
-    "address": "Mangochi Town",
+CONTACTS_FILE = os.path.join(BASE_DIR, "contacts.json")
+
+CONTACT_TYPES = {
+    "phone": "Phone",
+    "whatsapp": "WhatsApp",
+    "email": "Email",
+    "link": "Website / Social media",
+    "other": "Address / Other",
 }
 
-ORDER_FIELDS = ["id", "created", "name", "phone", "service", "address", "items", "total", "status"]
+DEFAULT_CONTACTS = [
+    {"type": "phone", "label": "Phone", "value": "+265 000 000 000"},
+    {"type": "email", "label": "Email", "value": "info@bluesavannahfoodcourt.com"},
+    {"type": "other", "label": "Address", "value": "Your address here"},
+]
+
+
+ORDER_FIELDS = ["id", "created", "name", "phone", "service", "address", "items", "total", "status", "lines"]
 SERVICES = ["Pickup", "Eat in", "Delivery"]
 
 
@@ -159,8 +172,51 @@ app.jinja_env.globals["order_progress"] = order_progress
 
 @app.context_processor
 def inject_globals():
-    return {"whatsapp": WHATSAPP_NUMBER}
+    number = WHATSAPP_NUMBER
+    for c in load_contacts():
+        if c["type"] == "whatsapp" and whatsapp_digits(c["value"]):
+            number = whatsapp_digits(c["value"])
+            break
+    return {"whatsapp": number}
 
+def save_contacts(contacts):
+    with open(CONTACTS_FILE, "w", encoding="utf-8") as f:
+        json.dump(contacts, f, indent=2, ensure_ascii=False)
+
+
+def load_contacts():
+    if not os.path.exists(CONTACTS_FILE):
+        contacts = copy.deepcopy(DEFAULT_CONTACTS)
+        for c in contacts:
+            c["id"] = uuid.uuid4().hex[:8]
+        save_contacts(contacts)
+        return contacts
+    with open(CONTACTS_FILE, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def whatsapp_digits(value):
+    digits = "".join(ch for ch in value if ch.isdigit())
+    if digits.startswith("0"):
+        digits = "265" + digits[1:]      # Malawi country code
+    return digits
+
+
+def contact_link(c):
+    value = c["value"].strip()
+    kind = c["type"]
+    if kind == "phone":
+        return "tel:" + "".join(ch for ch in value if ch.isdigit() or ch == "+")
+    if kind == "whatsapp":
+        return "https://wa.me/" + whatsapp_digits(value)
+    if kind == "email":
+        return "mailto:" + value
+    if kind == "link":
+        return value if value.startswith(("http://", "https://")) else "https://" + value
+    return None
+
+
+app.jinja_env.globals["contact_link"] = contact_link
 
 # ---------- PUBLIC PAGES ----------
 
@@ -220,13 +276,15 @@ def order():
             service = "Pickup"
 
         chosen = []
+        lines = []
         total = 0
         for group in menu:
             for dish in group["dishes"]:
                 qty_text = request.form.get(f"qty_{dish['id']}", "0")
                 qty = int(qty_text) if qty_text.isdigit() else 0
                 if 0 < qty <= 20:
-                    chosen.append(f"{qty} x {dish['name']}")
+                    chosen.append(f"{qty} x {dish['name']}"),
+                    lines.append({"name": dish["name"],"qty": qty, "price": dish["price"]})
                     total += qty * dish["price"]
 
         if not name or not phone:
@@ -248,6 +306,7 @@ def order():
                 "items": "; ".join(chosen),
                 "total": total,
                 "status": "new",
+                "lines": json.dumps(lines),
             })
             save_orders(rows)
             message = f"Thank you {name}! Order received. Total: MK {total:,}. Your order code is {order_id}."
@@ -293,7 +352,7 @@ def contact():
                 writer.writerow([name, email, text])
             message = f"Thank you {name}! We received your message."
 
-    return render_template("contact.html", info=CONTACT, message=message, error=error)
+    return render_template("contact.html", contacts=load_contacts(), message=message, error=error)
 
 
 # ---------- ADMIN ----------
@@ -429,6 +488,155 @@ def admin_menu_delete(dish_id):
     save_menu(menu)
     flash("Dish deleted.")
     return redirect(url_for("admin_menu"))
+
+
+@app.route("/admin/contacts")
+@admin_required
+def admin_contacts():
+    return render_template("admin_contacts.html", contacts=load_contacts(), types=CONTACT_TYPES)
+
+
+@app.route("/admin/contacts/add", methods=["POST"])
+@admin_required
+def admin_contacts_add():
+    ctype = request.form.get("type", "other")
+    label = request.form.get("label", "").strip()
+    value = request.form.get("value", "").strip()
+
+    if ctype not in CONTACT_TYPES or not label or not value:
+        flash("Type, label and value are required.")
+        return redirect(url_for("admin_contacts"))
+
+    contacts = load_contacts()
+    contacts.append({"id": uuid.uuid4().hex[:8], "type": ctype, "label": label, "value": value})
+    save_contacts(contacts)
+    flash(f"{label} added.")
+    return redirect(url_for("admin_contacts"))
+
+
+@app.route("/admin/contacts/<contact_id>/update", methods=["POST"])
+@admin_required
+def admin_contacts_update(contact_id):
+    ctype = request.form.get("type", "other")
+    label = request.form.get("label", "").strip()
+    value = request.form.get("value", "").strip()
+
+    if ctype not in CONTACT_TYPES or not label or not value:
+        flash("Type, label and value are required.")
+        return redirect(url_for("admin_contacts"))
+
+    contacts = load_contacts()
+    for c in contacts:
+        if c["id"] == contact_id:
+            c["type"], c["label"], c["value"] = ctype, label, value
+            save_contacts(contacts)
+            flash(f"{label} updated.")
+            break
+    return redirect(url_for("admin_contacts"))
+
+
+@app.route("/admin/contacts/<contact_id>/delete", methods=["POST"])
+@admin_required
+def admin_contacts_delete(contact_id):
+    contacts = [c for c in load_contacts() if c["id"] != contact_id]
+    save_contacts(contacts)
+    flash("Contact deleted.")
+    return redirect(url_for("admin_contacts"))
+
+
+def get_order(order_id):
+    return next((o for o in read_csv(ORDERS_FILE) if o["id"] == order_id), None)
+
+
+def receipt_lines(order):
+    try:
+        lines = json.loads(order.get("lines") or "[]")
+    except ValueError:
+        lines = []
+    if lines:
+        return lines
+    # older orders were saved without prices
+    return [{"name": part, "qty": None, "price": None}
+            for part in (order.get("items") or "").split("; ") if part]
+
+
+@app.route("/admin/order/<order_id>/receipt")
+@admin_required
+def order_receipt(order_id):
+    order = get_order(order_id)
+    if order is None:
+        abort(404)
+    return render_template("receipt.html", order=order, lines=receipt_lines(order))
+
+
+@app.route("/admin/order/<order_id>/receipt.pdf")
+@admin_required
+def order_receipt_pdf(order_id):
+    order = get_order(order_id)
+    if order is None:
+        abort(404)
+    lines = receipt_lines(order)
+
+    def clean(text):
+        return str(text).encode("latin-1", "replace").decode("latin-1")
+
+    def row(text):
+        pdf.multi_cell(0, 6, clean(text), new_x="LMARGIN", new_y="NEXT")
+
+    pdf = FPDF(format="A5")
+    pdf.add_page()
+
+    logo_path = os.path.join(BASE_DIR, "static", "images", "logo.jpg")
+    if os.path.exists(logo_path):
+        pdf.image(logo_path, x=56, y=8, w=36)
+        pdf.set_y(48)
+
+    pdf.set_font("Helvetica", "B", 16)
+    pdf.cell(0, 8, "Blue Savannah Food Court", align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 11)
+    pdf.cell(0, 6, "RECEIPT", align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(4)
+
+    pdf.set_font("Helvetica", "", 10)
+    row(f"Order code: {order['id']}")
+    row(f"Date: {order.get('created', '')}")
+    row(f"Customer: {order['name']}")
+    row(f"Phone: {order['phone']}")
+    row(f"Service: {order['service']}")
+    if order.get("address"):
+        row(f"Address: {order['address']}")
+    pdf.ln(4)
+
+    pdf.set_font("Helvetica", "B", 10)
+    for width, title in ((62, "Item"), (14, "Qty"), (26, "Price"), (26, "Total")):
+        pdf.cell(width, 7, title, border=1)
+    pdf.ln()
+
+    pdf.set_font("Helvetica", "", 10)
+    for line in lines:
+        qty, price = line.get("qty"), line.get("price")
+        pdf.cell(62, 7, clean(line["name"])[:34], border=1)
+        pdf.cell(14, 7, str(qty) if qty else "", border=1)
+        pdf.cell(26, 7, f"{price:,}" if price else "", border=1)
+        pdf.cell(26, 7, f"{price * qty:,}" if price and qty else "", border=1)
+        pdf.ln()
+
+    total = int(order.get("total") or 0)
+    pdf.set_font("Helvetica", "B", 12)
+    pdf.cell(90, 9, "TOTAL", align="R")
+    pdf.cell(38, 9, f"MK {total:,}", align="R")
+    pdf.ln(14)
+
+    pdf.set_font("Helvetica", "I", 9)
+    pdf.cell(0, 5, "Thank you for choosing Blue Savannah Food Court", align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 5, "Made to make it for you", align="C", new_x="LMARGIN", new_y="NEXT")
+
+    return Response(
+        bytes(pdf.output()),
+        mimetype="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename=receipt-{order['id']}.pdf"},
+    )
+
 
 
 

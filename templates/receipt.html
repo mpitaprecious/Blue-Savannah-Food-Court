@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Receipt {{ order.id }}{% endblock %}
+
+{% block content %}
+<section class="receipt">
+    <div class="no-print receipt-actions">
+        <a href="/admin">&larr; Back</a>
+        <button onclick="window.print()" class="btn-small btn-ok">Print</button>
+        <a class="btn-small btn-ok" href="/admin/order/{{ order.id }}/receipt.pdf">Download PDF</a>
+    </div>
+
+    <img class="receipt-logo" src="{{ url_for('static', filename='images/logo.jpg') }}" alt="">
+    <h1>Blue Savannah Food Court</h1>
+    <p class="center">RECEIPT</p>
+
+    <p><strong>Order code:</strong> {{ order.id }}</p>
+    <p><strong>Date:</strong> {{ order.created }}</p>
+    <p><strong>Customer:</strong> {{ order.name }}</p>
+    <p><strong>Phone:</strong> {{ order.phone }}</p>
+    <p><strong>Service:</strong> {{ order.service }}</p>
+    {% if order.address %}<p><strong>Address:</strong> {{ order.address }}</p>{% endif %}
+
+    <table>
+        <tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th></tr>
+        {% for l in lines %}
+        <tr>
+            <td>{{ l.name }}</td>
+            <td>{% if l.qty %}{{ l.qty }}{% endif %}</td>
+            <td>{% if l.price %}{{ "{:,}".format(l.price) }}{% endif %}</td>
+            <td>{% if l.price and l.qty %}{{ "{:,}".format(l.price * l.qty) }}{% endif %}</td>
+        </tr>
+        {% endfor %}
+        <tr>
+            <td colspan="3" class="right"><strong>TOTAL</strong></td>
+            <td><strong>MK {{ "{:,}".format(order.total|int) }}</strong></td>
+        </tr>
+    </table>
+
+    <p class="center">Thank you for choosing Blue Savannah Food Court</p>
+    <p class="center"><em>Made to make it for you</em></p>
+</section>
+{% endblock %}

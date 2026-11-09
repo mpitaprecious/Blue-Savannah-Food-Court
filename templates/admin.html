@@ -4,6 +4,7 @@
 <section class="admin">
     <h1>Admin Dashboard</h1>
     <a href="admin/menu">Manage Menu</a>  |
+    <a href="admin/contacts">Manage Contacts</a> |
     <a href="/admin/logout">Log out</a>
 
 
@@ -38,6 +39,7 @@
             </form>
         </td>
         <td class="actions">
+            <a class="btn-small btn-ok" href="/admin/order/{{ o.id }}/receipt">Receipt</a>
             <form method="POST" action="/admin/order/{{ o.id }}/serve">
                 <button class="btn-small btn-ok">Done</button>
             </form>
@@ -62,6 +64,7 @@
         <td>{{ o['items'] }}</td><td>{{ o.total }}</td>
         <td>{{ order_progress(o)[-1].label }}</td>
         <td class="actions">
+            <a class="btn-small btn-ok" href="/admin/order/{{ o.id }}/receipt">Receipt</a>
             <form method="POST" action="/admin/order/{{ o.id }}/restore">
                 <button class="btn-small">Restore</button>
             </form>

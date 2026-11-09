@@ -288,3 +288,29 @@ footer { background: #1d3b6f; }
     text-transform: uppercase;
     margin-bottom: 12px;
 }
+
+.dish-edit input[name=value] { min-width: 220px; }
+
+.receipt {
+    background: white;
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 25px;
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+}
+.receipt h1 { text-align: center; font-size: 1.5rem; color: #1d3b6f; }
+.receipt p { margin: 4px 0; }
+.receipt .center { text-align: center; }
+.receipt .right { text-align: right; }
+.receipt table { margin: 15px 0; }
+.receipt-logo { display: block; height: 90px; margin: 0 auto 10px; }
+.receipt-actions { display: flex; gap: 10px; align-items: center; margin-bottom: 15px; }
+
+a.btn-small { text-decoration: none; display: inline-block; }
+
+@media print {
+    header, footer, .whatsapp, .no-print { display: none !important; }
+    body { background: white; }
+    .receipt { box-shadow: none; }
+}

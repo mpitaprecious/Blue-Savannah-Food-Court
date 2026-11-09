@@ -5,10 +5,20 @@
 {% block content %}
 <section class="info-box">
     <h1>Contact Us</h1>
-    <p><strong>Phone:</strong> {{ info.phone }}</p>
-    <p><strong>Email:</strong> {{ info.email }}</p>
-    <p><strong>Address:</strong> {{ info.address }}</p>
+    {% for c in contacts %}
+    <p>
+        <strong>{{ c.label }}:</strong>
+        {% set link = contact_link(c) %}
+        {% set blank = ' target="_blank"' if c.type in ['whatsapp', 'link'] else '' %}
+        {% if link %}
+            <a href="{{ link }}"{{ blank|safe }}>{{ c.value }}</a>
+        {% else %}
+            {{ c.value }}
+        {% endif %}
+    </p>
+    {% endfor %}
 </section>
+
 
 <section class="form-box">
     <h2>Send us a message</h2>

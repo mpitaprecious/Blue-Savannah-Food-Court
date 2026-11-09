@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Contacts{% endblock %}
+
+{% block content %}
+<section class="admin">
+    <h1>Manage Contacts</h1>
+    <a href="/admin">&larr; Back to dashboard</a>
+
+    {% with messages = get_flashed_messages() %}
+        {% for m in messages %}<p class="success">{{ m }}</p>{% endfor %}
+    {% endwith %}
+
+    <div class="form-box add-dish">
+        <h2>Add a contact</h2>
+        <form method="POST" action="/admin/contacts/add">
+            <label>Type *</label>
+            <select name="type">
+                {% for key, name in types.items() %}
+                <option value="{{ key }}">{{ name }}</option>
+                {% endfor %}
+            </select>
+
+            <label>Label * (e.g. Orders line, Manager)</label>
+            <input type="text" name="label" required>
+
+            <label>Number, email, link or address *</label>
+            <input type="text" name="value" required>
+
+            <button type="submit" class="btn">Add contact</button>
+        </form>
+    </div>
+
+    <h2>Current contacts</h2>
+    {% for c in contacts %}
+    <div class="dish-edit">
+        <form method="POST" action="/admin/contacts/{{ c.id }}/update">
+            <select name="type">
+                {% for key, name in types.items() %}
+                <option value="{{ key }}" {% if key == c.type %}selected{% endif %}>{{ name }}</option>
+                {% endfor %}
+            </select>
+            <input type="text" name="label" value="{{ c.label }}" required>
+            <input type="text" name="value" value="{{ c.value }}" required>
+            <button class="btn-small btn-ok">Save</button>
+        </form>
+        <form method="POST" action="/admin/contacts/{{ c.id }}/delete"
+              onsubmit="return confirm('Delete this contact?')">
+            <button class="btn-small btn-danger">Delete</button>
+        </form>
+    </div>
+    {% endfor %}
+</section>
+{% endblock %}
