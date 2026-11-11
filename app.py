@@ -9,18 +9,42 @@ from unittest.mock import DEFAULT
 
 from flask import Flask, render_template, request, session, redirect, url_for, flash, Response, abort
 from fpdf import FPDF
+import time
+import hmac
+import secrets
+from werkzeug.security import generate_password_hash, check_password_hash
+
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def load_secret_key():
+    env_key = os.environ.get("SECRET_KEY")
+    if env_key:
+        return env_key
+    path = os.path.join(BASE_DIR, "secret.key")
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            return f.read().strip()
+    key = secrets.token_hex(32)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(key)
+    return key
 
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY", "dev-only-key")
-ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD")
+app.secret_key = load_secret_key()
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD")   # first-time password only
 app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024 # MAX UPLOAD 8MB
 
 WHATSAPP_NUMBER = "265883341565"   # your real number, international format
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+ADMIN_FILE = os.path.join(BASE_DIR, "admin.json")
 BOOKINGS_FILE =os.path.join(BASE_DIR, "bookings.csv")
 ORDERS_FILE =os.path.join(BASE_DIR, "orders.csv")
 MESSAGES_FILE =os.path.join(BASE_DIR,  "messages.csv")
+LOGIN_FILE = os.path.join(BASE_DIR, "login_attempts.json")
+MAX_ATTEMPTS = 5
+LOCK_MINUTES = 10
 
 MENU_FILE = os.path.join(BASE_DIR, "menu.json")
 UPLOAD_DIR = os.path.join(BASE_DIR, "static", "uploads")
@@ -218,6 +242,74 @@ def contact_link(c):
 
 app.jinja_env.globals["contact_link"] = contact_link
 
+def get_password_hash():
+    if os.path.exists(ADMIN_FILE):
+        with open(ADMIN_FILE, encoding="utf-8") as f:
+            return json.load(f).get("password_hash")
+    return None
+
+
+def check_admin_password(password):
+    stored = get_password_hash()
+    if stored:
+        return check_password_hash(stored, password)
+    if not ADMIN_PASSWORD:
+        return False
+    return hmac.compare_digest(password.encode(), ADMIN_PASSWORD.encode())
+
+
+def set_admin_password(new_password):
+    with open(ADMIN_FILE, "w", encoding="utf-8") as f:
+        json.dump({"password_hash": generate_password_hash(new_password)}, f)
+
+
+
+
+def load_attempts():
+    if os.path.exists(LOGIN_FILE):
+        try:
+            with open(LOGIN_FILE, encoding="utf-8") as f:
+                return json.load(f)
+        except ValueError:
+            return {}
+    return {}
+
+
+def save_attempts(data):
+    with open(LOGIN_FILE, "w", encoding="utf-8") as f:
+        json.dump(data, f)
+
+
+def locked_minutes(ip):
+    until = load_attempts().get(ip, {}).get("locked_until", 0)
+    remaining = until - time.time()
+    return int(remaining // 60) + 1 if remaining > 0 else 0
+
+
+def record_failure(ip):
+    now = time.time()
+    window = LOCK_MINUTES * 60
+    data = {k: v for k, v in load_attempts().items() if now - v["first"] <= window}
+
+    entry = data.get(ip, {"count": 0, "first": now})
+    entry["count"] += 1
+    if entry["count"] >= MAX_ATTEMPTS:
+        entry["locked_until"] = now + window
+
+    data[ip] = entry
+    save_attempts(data)
+    return entry["count"]
+
+
+def clear_failures(ip):
+    data = load_attempts()
+    if ip in data:
+        del data[ip]
+        save_attempts(data)
+
+
+
+
 # ---------- PUBLIC PAGES ----------
 
 @app.route("/")
@@ -359,11 +451,26 @@ def contact():
 
 @app.route("/admin", methods=["GET", "POST"])
 def admin():
+    ip = request.remote_addr or "unknown"
+
     if request.method == "POST":
-        if ADMIN_PASSWORD and request.form.get("password") == ADMIN_PASSWORD:
+        wait = locked_minutes(ip)
+        if wait:
+            return render_template(
+                "admin_login.html",
+                error=f"Too many wrong attempts. Try again in about {wait} minute(s).",
+            )
+
+        if check_admin_password(request.form.get("password", "")):
             session["admin"] = True
+            clear_failures(ip)
         else:
-            return render_template("admin_login.html", error="Wrong password.")
+            left = MAX_ATTEMPTS - record_failure(ip)
+            if left > 0:
+                error = f"Wrong password. {left} attempt(s) left."
+            else:
+                error = f"Too many wrong attempts. Locked for {LOCK_MINUTES} minutes."
+            return render_template("admin_login.html", error=error)
 
     if not session.get("admin"):
         return render_template("admin_login.html", error=None)
@@ -637,6 +744,31 @@ def order_receipt_pdf(order_id):
         headers={"Content-Disposition": f"attachment; filename=receipt-{order['id']}.pdf"},
     )
 
+
+@app.route("/admin/password", methods=["GET", "POST"])
+@admin_required
+def admin_password():
+    message = None
+    error = None
+
+    if request.method == "POST":
+        current = request.form.get("current", "")
+        new_password = request.form.get("new", "")
+        confirm = request.form.get("confirm", "")
+
+        if not check_admin_password(current):
+            error = "Current password is wrong."
+        elif len(new_password) < 8:
+            error = "New password must be at least 8 characters."
+        elif new_password != confirm:
+            error = "New passwords do not match."
+        elif new_password == current:
+            error = "New password must be different from the current one."
+        else:
+            set_admin_password(new_password)
+            message = "Password changed successfully."
+
+    return render_template("admin_password.html", message=message, error=error)
 
 
 

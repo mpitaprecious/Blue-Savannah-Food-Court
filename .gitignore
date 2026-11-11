@@ -7,3 +7,6 @@ __pycache__/
 menu.json
 static/uploads/
 contacts.json
+admin.json
+secret.key
+login_attempts.json
