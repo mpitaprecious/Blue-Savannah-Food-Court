@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Business Details{% endblock %}
+
+{% block content %}
+<section class="form-box">
+    <h1>Business Details</h1>
+    <a href="/admin">&larr; Back to dashboard</a>
+
+    {% if message %}<p class="success">{{ message }}</p>{% endif %}
+
+    <form method="POST">
+        <label>About us (shown on the Menu & Details page)</label>
+        <textarea name="about" rows="3">{{ settings.about }}</textarea>
+
+        <label>Opening hours</label>
+        <input type="text" name="hours" value="{{ settings.hours }}">
+
+        <label>Address / location</label>
+        <input type="text" name="location" value="{{ settings.location }}">
+
+        <label>Homepage favourites (one dish per line)</label>
+        <textarea name="featured" rows="6">{{ settings.featured|join("\n") }}</textarea>
+
+        <button type="submit" class="btn">Save</button>
+    </form>
+</section>
+{% endblock %}

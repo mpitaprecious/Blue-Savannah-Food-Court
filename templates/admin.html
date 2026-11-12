@@ -3,7 +3,8 @@
 {% block content %}
 <section class="admin">
     <h1>Admin Dashboard</h1>
-    <a href="admin/menu">Manage Menu</a>  |
+    <a href="/admin/settings">Business Details</a> |
+    <a href="admin/menu">Manage Menu</a> |
     <a href="admin/contacts">Manage Contacts</a> |
     <a href="/admin/password">Change Password</a> |
     <a href="/admin/logout">Log out</a>
@@ -11,83 +12,193 @@
 
     <h2>Bookings ({{ bookings|length }})</h2>
     <div class="table-wrap">
-    <table>
-        <tr><th>Name</th><th>Phone</th><th>Date</th><th>Time</th><th>Guests</th><th>Notes</th></tr>
-        {% for b in bookings|reverse %}
-        <tr><td>{{ b.name }}</td><td>{{ b.phone }}</td><td>{{ b.date }}</td>
-            <td>{{ b.time }}</td><td>{{ b.guests }}</td><td>{{ b.notes }}</td></tr>
-        {% endfor %}
-    </table>
+        <table>
+            <tr>
+                <th>Name</th>
+                <th>Phone</th>
+                <th>Date</th>
+                <th>Time</th>
+                <th>Guests</th>
+                <th>Notes</th>
+            </tr>
+            {% for b in bookings|reverse %}
+            <tr>
+                <td>{{ b.name }}</td>
+                <td>{{ b.phone }}</td>
+                <td>{{ b.date }}</td>
+                <td>{{ b.time }}</td>
+                <td>{{ b.guests }}</td>
+                <td>{{ b.notes }}</td>
+            </tr>
+            {% endfor %}
+        </table>
     </div>
 
-   <h2>New Orders ({{ orders|length }})</h2>
-<div class="table-wrap">
-<table>
-    <tr><th>Time</th><th>Name</th><th>Phone</th><th>Service</th><th>Items</th><th>Total (MK)</th><th>Status</th><th>Actions</th></tr>
-    {% for o in orders %}
-    <tr>
-        <td>{{ o.created }}</td><td>{{ o.name }}</td><td>{{ o.phone }}</td>
-        <td>{{ o.service }}{% if o.address %}<br><small>{{ o.address }}</small>{% endif %}</td>
-        <td>{{ o['items'] }}</td><td>{{ o.total }}</td>
-        <td>
-            <form method="POST" action="/admin/order/{{ o.id }}/status">
-                <select name="status">
-                    {% for s in order_progress(o) %}
-                    <option value="{{ s.key }}" {% if s.state =='current' %}selected{% endif %}>{{ s.label }}</option>
-                    {% endfor %}
-                </select>
-                <button class="btn-small">Update</button>
-            </form>
-        </td>
-        <td class="actions">
-            <a class="btn-small btn-ok" href="/admin/order/{{ o.id }}/receipt">Receipt</a>
-            <form method="POST" action="/admin/order/{{ o.id }}/serve">
-                <button class="btn-small btn-ok">Done</button>
-            </form>
-            <form method="POST" action="/admin/order/{{ o.id }}/delete"
-                  onsubmit="return confirm('Delete this order permanently?')">
-                <button class="btn-small btn-danger">Delete</button>
-            </form>
-        </td>
-    </tr>
-    {% endfor %}
-</table>
-</div>
+    <p>
+        <button id="alert-btn" class="btn-small btn-ok" type="button">Turn on order alerts</button>
+    </p>
+    <div id="orders-area">
 
-<h2>Completed / Archived ({{ served|length }})</h2>
-<div class="table-wrap">
-<table>
-    <tr><th>Time</th><th>Name</th><th>Phone</th><th>Service</th><th>Items</th><th>Total (MK)</th><th>Status</th><th>Actions</th></tr>
-    {% for o in served|reverse %}
-    <tr>
-        <td>{{ o.created }}</td><td>{{ o.name }}</td><td>{{ o.phone }}</td>
-        <td>{{ o.service }}{% if o.address %}<br><small>{{ o.address }}</small>{% endif %}</td>
-        <td>{{ o['items'] }}</td><td>{{ o.total }}</td>
-        <td>{{ order_progress(o)[-1].label }}</td>
-        <td class="actions">
-            <a class="btn-small btn-ok" href="/admin/order/{{ o.id }}/receipt">Receipt</a>
-            <form method="POST" action="/admin/order/{{ o.id }}/restore">
-                <button class="btn-small">Restore</button>
-            </form>
-            <form method="POST" action="/admin/order/{{ o.id }}/delete"
-                  onsubmit="return confirm('Delete this order permanently?')">
-                <button class="btn-small btn-danger">Delete</button>
-            </form>
-        </td>
-    </tr>
-    {% endfor %}
-</table>
-</div>
 
- <h2>Messages ({{ messages|length }})</h2>
+        <h2>New Orders ({{ orders|length }})</h2>
+        <div class="table-wrap">
+            <table>
+                <tr>
+                    <th>Time</th>
+                    <th>Name</th>
+                    <th>Phone</th>
+                    <th>Service</th>
+                    <th>Items</th>
+                    <th>Total (MK)</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+                {% for o in orders %}
+                <tr>
+                    <td>{{ o.created }}</td>
+                    <td>{{ o.name }}</td>
+                    <td>{{ o.phone }}</td>
+                    <td>{{ o.service }}{% if o.address %}<br><small>{{ o.address }}</small>{% endif %}</td>
+                    <td>{{ o['items'] }}</td>
+                    <td>{{ o.total }}</td>
+                    <td>
+                        <form method="POST" action="/admin/order/{{ o.id }}/status">
+                            <select name="status">
+                                {% for s in order_progress(o) %}
+                                <option value="{{ s.key }}" {% if s.state=='current' %}selected{% endif %}>{{ s.label
+                                    }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                            <button class="btn-small">Update</button>
+                        </form>
+                    </td>
+                    <td class="actions">
+                        <a class="btn-small btn-ok" href="/admin/order/{{ o.id }}/receipt">Receipt</a>
+                        <form method="POST" action="/admin/order/{{ o.id }}/serve">
+                            <button class="btn-small btn-ok">Done</button>
+                        </form>
+                        <form method="POST" action="/admin/order/{{ o.id }}/delete"
+                              onsubmit="return confirm('Delete this order permanently?')">
+                            <button class="btn-small btn-danger">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </table>
+        </div>
+
+        <h2>Completed / Archived ({{ served|length }})</h2>
+        <div class="table-wrap">
+            <table>
+                <tr>
+                    <th>Time</th>
+                    <th>Name</th>
+                    <th>Phone</th>
+                    <th>Service</th>
+                    <th>Items</th>
+                    <th>Total (MK)</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+                {% for o in served|reverse %}
+                <tr>
+                    <td>{{ o.created }}</td>
+                    <td>{{ o.name }}</td>
+                    <td>{{ o.phone }}</td>
+                    <td>{{ o.service }}{% if o.address %}<br><small>{{ o.address }}</small>{% endif %}</td>
+                    <td>{{ o['items'] }}</td>
+                    <td>{{ o.total }}</td>
+                    <td>{{ order_progress(o)[-1].label }}</td>
+                    <td class="actions">
+                        <a class="btn-small btn-ok" href="/admin/order/{{ o.id }}/receipt">Receipt</a>
+                        <form method="POST" action="/admin/order/{{ o.id }}/restore">
+                            <button class="btn-small">Restore</button>
+                        </form>
+                        <form method="POST" action="/admin/order/{{ o.id }}/delete"
+                              onsubmit="return confirm('Delete this order permanently?')">
+                            <button class="btn-small btn-danger">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </table>
+        </div>
+
+    </div>
+
+    <h2>Messages ({{ messages|length }})</h2>
     <div class="table-wrap">
-    <table>
-        <tr><th>Name</th><th>Email</th><th>Message</th></tr>
-        {% for m in messages|reverse %}
-        <tr><td>{{ m.name }}</td><td>{{ m.email }}</td><td>{{ m.message }}</td></tr>
-        {% endfor %}
-    </table>
+        <table>
+            <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Message</th>
+            </tr>
+            {% for m in messages|reverse %}
+            <tr>
+                <td>{{ m.name }}</td>
+                <td>{{ m.email }}</td>
+                <td>{{ m.message }}</td>
+            </tr>
+            {% endfor %}
+        </table>
     </div>
+
+    <script>
+        (function () {
+            var ctx = null;
+            var known = {{ orders|length }};
+            var btn = document.getElementById("alert-btn");
+
+            function beep() {
+                if (!ctx) { return; }
+                [0, 0.35, 0.7].forEach(function (delay) {
+                    var osc = ctx.createOscillator();
+                    var gain = ctx.createGain();
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.frequency.value = 880;
+                    gain.gain.value = 0.25;
+                    osc.start(ctx.currentTime + delay);
+                    osc.stop(ctx.currentTime + delay + 0.25);
+                });
+            }
+
+            btn.addEventListener("click", function () {
+                if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); }
+                btn.textContent = "Order alerts are on";
+                beep();
+            });
+
+            function refreshOrders() {
+                fetch("/admin").then(function (r) { return r.text(); }).then(function (html) {
+                    var doc = new DOMParser().parseFromString(html, "text/html");
+                    var fresh = doc.getElementById("orders-area");
+                    if (fresh) {
+                        document.getElementById("orders-area").innerHTML = fresh.innerHTML;
+                    }
+                });
+            }
+
+            function check() {
+                fetch("/admin/orders/count").then(function (r) {
+                    if (r.status === 401) { location.reload(); return null; }
+                    return r.json();
+                }).then(function (data) {
+                    if (!data) { return; }
+                    if (data.count !== known) {
+                        if (data.count > known) { beep(); }
+                        known = data.count;
+                        refreshOrders();
+                    }
+                }).catch(function () {});
+            }
+
+            setInterval(check, 15000);
+        })();
+    </script>
+
 
 </section>
 {% endblock %}

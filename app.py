@@ -4,7 +4,7 @@ import csv
 import os
 import uuid
 from functools import wraps
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from unittest.mock import DEFAULT
 
 from flask import Flask, render_template, request, session, redirect, url_for, flash, Response, abort
@@ -16,7 +16,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-
+CAT = timezone(timedelta(hours=2))
 
 def load_secret_key():
     env_key = os.environ.get("SECRET_KEY")
@@ -122,10 +122,14 @@ def admin_required(f):
     return wrapper
 
 
-INFO = {
+SETTINGS_FILE = os.path.join(BASE_DIR, "settings.json")
+
+DEFAULT_SETTINGS = {
+    "about": "Blue Savannah Food Court brings Malawian and Indian flavours together under one roof.",
     "hours": "Monday to Sunday, 8:00 AM to 9:00 PM",
     "location": "Mangochi Town",
-    "about": "Blue Savannah Food Court brings Malawian and Indian flavours together under one roof.",
+    "featured": ["Taka Taka Roll", "Wings & Chips", "Pizza", "Burgers", "Colazone"],
+
 }
 
 CONTACTS_FILE = os.path.join(BASE_DIR, "contacts.json")
@@ -307,20 +311,38 @@ def clear_failures(ip):
         del data[ip]
         save_attempts(data)
 
+def save_settings(settings):
+    with open(SETTINGS_FILE, "w", encoding="utf-8" ) as f:
+        json.dump(settings, f, indent=2, ensure_ascii=False)
 
+def load_settings():
+    settings = copy.deepcopy(DEFAULT_SETTINGS)
+    if os.path.exists(SETTINGS_FILE):
+        with open(SETTINGS_FILE, encoding="utf-8") as f:
+            settings.update(json.load(f))
+    return settings
+
+
+def admin_required_json(f):
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        if not session.get("admin"):
+            return {"error": "login"}, 401
+        return f(*args, **kwargs)
+    return wrapper
 
 
 # ---------- PUBLIC PAGES ----------
 
 @app.route("/")
 def home():
-    featured = ["Taka Taka Roll", "Wings & Chips", "Pizza", "Burgers", "Cola Zone"]
+    featured = load_settings()["featured"]
     return render_template("home.html", featured=featured)
 
 
 @app.route("/details")
 def details():
-    return render_template("details.html", menu=load_menu(), info=INFO)
+    return render_template("details.html", menu=load_menu(), info=load_settings())
 
 
 @app.route("/booking", methods=["GET", "POST"])
@@ -390,7 +412,7 @@ def order():
             rows = read_csv(ORDERS_FILE)
             rows.append({
                 "id": order_id,
-                "created": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                "created": datetime.now(CAT).strftime("%Y-%m-%d %H:%M"),
                 "name": name,
                 "phone": phone,
                 "service": service,
@@ -769,6 +791,32 @@ def admin_password():
             message = "Password changed successfully."
 
     return render_template("admin_password.html", message=message, error=error)
+
+
+@app.route("/admin/settings", methods=["GET", "POST"])
+@admin_required
+def admin_settings():
+    message = None
+    settings = load_settings()
+
+    if request.method == "POST":
+        settings["about"] = request.form.get("about", "").strip()
+        settings["hours"] = request.form.get("hours", "").strip()
+        settings["location"] = request.form.get("location", "").strip()
+        featured_text = request.form.get("featured", "")
+        settings["featured"] = [line.strip() for line in featured_text.splitlines() if line.strip()]
+        save_settings(settings)
+        message = "Details saved."
+
+    return render_template("admin_settings.html", settings=settings, message=message)
+
+
+@app.route("/admin/orders/count")
+@admin_required_json
+def admin_orders_count():
+    orders = read_csv(ORDERS_FILE)
+    return {"count": len([o for o in orders if o.get("status") != "served"])}
+
 
 
 

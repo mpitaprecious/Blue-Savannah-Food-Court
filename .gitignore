@@ -10,3 +10,4 @@ contacts.json
 admin.json
 secret.key
 login_attempts.json
+settings.json
