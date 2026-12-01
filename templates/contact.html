@@ -11,9 +11,9 @@
         {% set link = contact_link(c) %}
         {% set blank = ' target="_blank"' if c.type in ['whatsapp', 'link'] else '' %}
         {% if link %}
-            <a href="{{ link }}"{{ blank|safe }}>{{ c.value }}</a>
+        <a href="{{ link }}" {{ blank|safe }}>{{ c.value }}</a>
         {% else %}
-            {{ c.value }}
+        {{ c.value }}
         {% endif %}
     </p>
     {% endfor %}
@@ -27,6 +27,8 @@
     {% if error %}<p class="error">{{ error }}</p>{% endif %}
 
     <form method="POST">
+        <input type="text" name="company_site" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <input type="hidden" name="form_token" value="{{ form_token() }}">
         <label>Your name *</label>
         <input type="text" name="name" required>
 

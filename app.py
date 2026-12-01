@@ -7,7 +7,6 @@ import io
 import zipfile
 from functools import wraps
 from datetime import datetime, timedelta, timezone
-from unittest.mock import DEFAULT
 from urllib.parse import quote
 
 from flask import Flask, render_template, request, session, redirect, url_for, flash, Response, abort
@@ -16,6 +15,7 @@ import time
 import hmac
 import secrets
 from werkzeug.security import generate_password_hash, check_password_hash
+from itsdangerous import URLSafeSerializer, BadSignature
 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -156,6 +156,8 @@ ORDER_FIELDS = ["id", "created", "name", "phone", "service", "address", "items",
 SERVICES = ["Pickup", "Eat in", "Delivery"]
 BOOKING_FIELDS = ["id", "created", "name", "phone", "date", "time", "guests", "notes", "status"]
 MESSAGE_FIELDS = ["id", "created", "name", "email", "message", "status"]
+RATE_FILE = os.path.join(BASE_DIR, "rate_limits.json")
+RATE_LIMITS = {"order": (30, 3600), "booking": (15, 3600), "contact": (10, 3600)}  # (max, seconds)
 
 
 # ---------- HELPERS ----------
@@ -378,6 +380,61 @@ def wa_link(phone, text):
 app.jinja_env.globals["wa_link"] = wa_link
 
 
+serializer = URLSafeSerializer(app.secret_key, salt="form-token")
+app.jinja_env.globals["form_token"] = lambda: serializer.dumps(int(time.time()))
+
+
+def client_ip():
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    if forwarded:
+        return forwarded.split(",")[-1].strip()   # last entry is added by the host's own proxy
+    return request.remote_addr or "unknown"
+
+
+def looks_like_spam():
+    if request.form.get("company_site"):          # the hidden trap box
+        return True
+    try:
+        opened = serializer.loads(request.form.get("form_token", ""))
+    except BadSignature:
+        return True
+    return time.time() - opened < 3               # submitted too fast
+
+
+def rate_limited(kind):
+    now = time.time()
+    max_hits, window = RATE_LIMITS[kind]
+    key = f"{kind}:{client_ip()}"
+
+    data = {}
+    if os.path.exists(RATE_FILE):
+        try:
+            with open(RATE_FILE, encoding="utf-8") as f:
+                data = json.load(f)
+        except ValueError:
+            data = {}
+
+    data = {k: [t for t in v if now - t < 3600] for k, v in data.items()}
+    data = {k: v for k, v in data.items() if v}
+
+    hits = [t for t in data.get(key, []) if now - t < window]
+    if len(hits) >= max_hits:
+        return True
+
+    hits.append(now)
+    data[key] = hits
+    with open(RATE_FILE, "w", encoding="utf-8") as f:
+        json.dump(data, f)
+    return False
+
+
+def spam_problem(kind):
+    if looks_like_spam():
+        return "We couldn't send that. Please reload the page and try again."
+    if rate_limited(kind):
+        return "Too many submissions from your connection. Please try again later."
+    return None
+
 # ---------- PUBLIC PAGES ----------
 
 @app.route("/")
@@ -397,12 +454,15 @@ def booking():
     error = None
 
     if request.method == "POST":
+        problem = spam_problem("booking")
+        if problem:
+            return render_template("booking.html", message=None, error=problem)
         name = request.form.get("name", "").strip()
         phone = request.form.get("phone", "").strip()
         date = request.form.get("date", "")
         time = request.form.get("time", "")
         guests = request.form.get("guests", "")
-        notes = request.form.get("notes", "").strip()
+        notes = request.form.get("notes", "").strip()[:300]
 
         if not name or not phone or not date or not time or not guests:
             error = "Please fill in all required fields."
@@ -435,10 +495,13 @@ def order():
     menu = load_menu()
 
     if request.method == "POST":
-        name = request.form.get("name", "").strip()
-        phone = request.form.get("phone", "").strip()
+        problem = spam_problem("order")
+        if problem:
+            return render_template("order.html", menu=menu, message=None, error=problem, order_id=None)
+        name = request.form.get("name", "").strip()[:80]
+        phone = request.form.get("phone", "").strip()[:30]
         service = request.form.get("service", "Pickup")
-        address = request.form.get("address", "").strip()
+        address = request.form.get("address", "").strip()[:120]
         if service not in SERVICES:
             service = "Pickup"
 
@@ -503,9 +566,12 @@ def contact():
     error = None
 
     if request.method == "POST":
-        name = request.form.get("name", "").strip()
-        email = request.form.get("email", "").strip()
-        text = request.form.get("text", "").strip()
+        problem = spam_problem("contact")
+        if problem:
+            return render_template("contact.html", contacts=load_contacts(), message=None, error=problem)
+        name = request.form.get("name", "").strip()[:80]
+        email = request.form.get("email", "").strip()[:120]
+        text = request.form.get("text", "").strip()[:1000]
 
         if not name or not text:
             error = "Please enter your name and message."
@@ -527,7 +593,7 @@ def contact():
 # ---------- ADMIN ----------
 @app.route("/admin", methods=["GET", "POST"])
 def admin():
-    ip = request.remote_addr or "unknown"
+    ip = client_ip()
 
     if request.method == "POST":
         wait = locked_minutes(ip)
@@ -913,6 +979,11 @@ def message_action(row_id, action):
     update_rows(MESSAGES_FILE, MESSAGE_FIELDS, row_id, action,
                 {"read": "read", "archive": "archived", "restore": "new"})
     return redirect(url_for("admin"))
+
+@app.route("/whoami")
+def whoami():
+    return {"remote_addr": request.remote_addr,
+            "x_forwarded_for": request.headers.get("X-Forwarded-For")}
 
 
 if __name__ == "__main__":

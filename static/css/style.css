@@ -314,3 +314,5 @@ a.btn-small { text-decoration: none; display: inline-block; }
     body { background: white; }
     .receipt { box-shadow: none; }
 }
+
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }

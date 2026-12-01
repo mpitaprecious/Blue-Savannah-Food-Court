@@ -12,3 +12,4 @@ secret.key
 login_attempts.json
 settings.json
 *.zip
+rate_limits.json
