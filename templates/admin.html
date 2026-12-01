@@ -15,21 +15,146 @@
     <div class="table-wrap">
         <table>
             <tr>
+                <th>Received</th>
                 <th>Name</th>
                 <th>Phone</th>
                 <th>Date</th>
                 <th>Time</th>
                 <th>Guests</th>
                 <th>Notes</th>
+                <th>Status</th>
+                <th>Actions</th>
             </tr>
             {% for b in bookings|reverse %}
             <tr>
+                <td>{{ b.created }}</td>
                 <td>{{ b.name }}</td>
                 <td>{{ b.phone }}</td>
                 <td>{{ b.date }}</td>
                 <td>{{ b.time }}</td>
                 <td>{{ b.guests }}</td>
                 <td>{{ b.notes }}</td>
+                <td>{{ "Confirmed" if b.status == "confirmed" else "New" }}</td>
+                <td class="actions">
+                    {% if b.status != "confirmed" %}
+                    <form method="POST" action="/admin/booking/{{ b.id }}/confirm">
+                        <button class="btn-small btn-ok">Confirm</button>
+                    </form>
+                    {% endif %}
+                    {% set link = wa_link(b.phone, "Hello " ~ b.name ~ ", your table for " ~ b.guests ~ " on " ~ b.date
+                    ~ " at " ~ b.time ~ " at Blue Savannah Food Court is confirmed.") %}
+                    {% if link %}<a class="btn-small" target="_blank" href="{{ link }}">WhatsApp</a>{% endif %}
+                    <form method="POST" action="/admin/booking/{{ b.id }}/archive">
+                        <button class="btn-small">Archive</button>
+                    </form>
+                    <form method="POST" action="/admin/booking/{{ b.id }}/delete"
+                          onsubmit="return confirm('Delete this booking permanently?')">
+                        <button class="btn-small btn-danger">Delete</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <h2>Archived Bookings ({{ bookings_archived|length }})</h2>
+    <div class="table-wrap">
+        <table>
+            <tr>
+                <th>Received</th>
+                <th>Name</th>
+                <th>Phone</th>
+                <th>Date</th>
+                <th>Time</th>
+                <th>Guests</th>
+                <th>Notes</th>
+                <th>Actions</th>
+            </tr>
+            {% for b in bookings_archived|reverse %}
+            <tr>
+                <td>{{ b.created }}</td>
+                <td>{{ b.name }}</td>
+                <td>{{ b.phone }}</td>
+                <td>{{ b.date }}</td>
+                <td>{{ b.time }}</td>
+                <td>{{ b.guests }}</td>
+                <td>{{ b.notes }}</td>
+                <td class="actions">
+                    <form method="POST" action="/admin/booking/{{ b.id }}/restore">
+                        <button class="btn-small">Restore</button>
+                    </form>
+                    <form method="POST" action="/admin/booking/{{ b.id }}/delete"
+                          onsubmit="return confirm('Delete this booking permanently?')">
+                        <button class="btn-small btn-danger">Delete</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <h2>Messages ({{ messages|length }})</h2>
+    <div class="table-wrap">
+        <table>
+            <tr>
+                <th>Received</th>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Message</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+            {% for m in messages|reverse %}
+            <tr>
+                <td>{{ m.created }}</td>
+                <td>{{ m.name }}</td>
+                <td>{{ m.email }}</td>
+                <td>{{ m.message }}</td>
+                <td>{{ "Read" if m.status == "read" else "New" }}</td>
+                <td class="actions">
+                    {% if m.status != "read" %}
+                    <form method="POST" action="/admin/message/{{ m.id }}/read">
+                        <button class="btn-small btn-ok">Mark read</button>
+                    </form>
+                    {% endif %}
+                    <form method="POST" action="/admin/message/{{ m.id }}/archive">
+                        <button class="btn-small">Archive</button>
+                    </form>
+                    <form method="POST" action="/admin/message/{{ m.id }}/delete"
+                          onsubmit="return confirm('Delete this message permanently?')">
+                        <button class="btn-small btn-danger">Delete</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <h2>Archived Messages ({{ messages_archived|length }})</h2>
+    <div class="table-wrap">
+        <table>
+            <tr>
+                <th>Received</th>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Message</th>
+                <th>Actions</th>
+            </tr>
+            {% for m in messages_archived|reverse %}
+            <tr>
+                <td>{{ m.created }}</td>
+                <td>{{ m.name }}</td>
+                <td>{{ m.email }}</td>
+                <td>{{ m.message }}</td>
+                <td class="actions">
+                    <form method="POST" action="/admin/message/{{ m.id }}/restore">
+                        <button class="btn-small">Restore</button>
+                    </form>
+                    <form method="POST" action="/admin/message/{{ m.id }}/delete"
+                          onsubmit="return confirm('Delete this message permanently?')">
+                        <button class="btn-small btn-danger">Delete</button>
+                    </form>
+                </td>
             </tr>
             {% endfor %}
         </table>
@@ -128,23 +253,6 @@
 
     </div>
 
-    <h2>Messages ({{ messages|length }})</h2>
-    <div class="table-wrap">
-        <table>
-            <tr>
-                <th>Name</th>
-                <th>Email</th>
-                <th>Message</th>
-            </tr>
-            {% for m in messages|reverse %}
-            <tr>
-                <td>{{ m.name }}</td>
-                <td>{{ m.email }}</td>
-                <td>{{ m.message }}</td>
-            </tr>
-            {% endfor %}
-        </table>
-    </div>
 
     <script>
         (function () {

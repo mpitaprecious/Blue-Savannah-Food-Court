@@ -8,6 +8,7 @@ import zipfile
 from functools import wraps
 from datetime import datetime, timedelta, timezone
 from unittest.mock import DEFAULT
+from urllib.parse import quote
 
 from flask import Flask, render_template, request, session, redirect, url_for, flash, Response, abort
 from fpdf import FPDF
@@ -153,6 +154,8 @@ DEFAULT_CONTACTS = [
 
 ORDER_FIELDS = ["id", "created", "name", "phone", "service", "address", "items", "total", "status", "lines"]
 SERVICES = ["Pickup", "Eat in", "Delivery"]
+BOOKING_FIELDS = ["id", "created", "name", "phone", "date", "time", "guests", "notes", "status"]
+MESSAGE_FIELDS = ["id", "created", "name", "email", "message", "status"]
 
 
 # ---------- HELPERS ----------
@@ -334,6 +337,47 @@ def admin_required_json(f):
     return wrapper
 
 
+def save_rows(filename, fields, rows):
+    with open(filename, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def load_rows(filename, fields):
+    rows = read_csv(filename)
+    changed = False
+    for r in rows:
+        if not r.get("id"):
+            r["id"] = uuid.uuid4().hex[:8]
+            changed = True
+        if not r.get("status"):
+            r["status"] = "new"
+            changed = True
+    if changed:
+        save_rows(filename, fields, rows)
+    return rows
+
+
+def update_rows(filename, fields, row_id, action, status_map):
+    rows = load_rows(filename, fields)
+    if action == "delete":
+        rows = [r for r in rows if r["id"] != row_id]
+    elif action in status_map:
+        for r in rows:
+            if r["id"] == row_id:
+                r["status"] = status_map[action]
+    save_rows(filename, fields, rows)
+
+
+def wa_link(phone, text):
+    digits = whatsapp_digits(phone or "")
+    return f"https://wa.me/{digits}?text={quote(text)}" if digits else None
+
+
+app.jinja_env.globals["wa_link"] = wa_link
+
+
 # ---------- PUBLIC PAGES ----------
 
 @app.route("/")
@@ -365,16 +409,23 @@ def booking():
         elif not guests.isdigit() or not (1 <= int(guests) <= 30):
             error = "Number of guests must be between 1 and 30."
         else:
-            file_exists = os.path.exists(BOOKINGS_FILE)
-            with open(BOOKINGS_FILE, "a", newline="", encoding="utf-8") as f:
-                writer = csv.writer(f)
-                if not file_exists:
-                    writer.writerow(["name", "phone", "date", "time", "guests", "notes"])
-                writer.writerow([name, phone, date, time, guests, notes])
-            message = f"Thank you {name}! Your table for {guests} on {date} at {time} is booked."
+            rows = load_rows(BOOKINGS_FILE, BOOKING_FIELDS)
+            rows.append({
+                "id": uuid.uuid4().hex[:8],
+                "created": datetime.now(CAT).strftime("%Y-%m-%d %H:%M"),
+                "name": name,
+                "phone": phone,
+                "date": date,
+                "time": time,
+                "guests": guests,
+                "notes": notes,
+                "status": "new",
+            })
+            save_rows(BOOKINGS_FILE, BOOKING_FIELDS, rows)
+            message = (f"Thank you {name}! We received your booking request for {guests} "
+                       f"on {date} at {time}. We will confirm it with you soon.")
 
     return render_template("booking.html", message=message, error=error)
-
 
 @app.route("/order", methods=["GET", "POST"])
 def order():
@@ -446,7 +497,6 @@ def track_order(order_id):
         return render_template("track.html", order=None, error="We could not find that order code."), 404
     return render_template("track.html", order=order, error=None)
 
-
 @app.route("/contact", methods=["GET", "POST"])
 def contact():
     message = None
@@ -460,19 +510,21 @@ def contact():
         if not name or not text:
             error = "Please enter your name and message."
         else:
-            file_exists = os.path.exists(MESSAGES_FILE)
-            with open(MESSAGES_FILE, "a", newline="", encoding="utf-8") as f:
-                writer = csv.writer(f)
-                if not file_exists:
-                    writer.writerow(["name", "email", "message"])
-                writer.writerow([name, email, text])
+            rows = load_rows(MESSAGES_FILE, MESSAGE_FIELDS)
+            rows.append({
+                "id": uuid.uuid4().hex[:8],
+                "created": datetime.now(CAT).strftime("%Y-%m-%d %H:%M"),
+                "name": name,
+                "email": email,
+                "message": text,
+                "status": "new",
+            })
+            save_rows(MESSAGES_FILE, MESSAGE_FIELDS, rows)
             message = f"Thank you {name}! We received your message."
 
     return render_template("contact.html", contacts=load_contacts(), message=message, error=error)
 
-
 # ---------- ADMIN ----------
-
 @app.route("/admin", methods=["GET", "POST"])
 def admin():
     ip = request.remote_addr or "unknown"
@@ -500,14 +552,17 @@ def admin():
         return render_template("admin_login.html", error=None)
 
     orders = read_csv(ORDERS_FILE)
+    bookings = load_rows(BOOKINGS_FILE, BOOKING_FIELDS)
+    messages = load_rows(MESSAGES_FILE, MESSAGE_FIELDS)
     return render_template(
         "admin.html",
-        bookings=read_csv(BOOKINGS_FILE),
         orders=[o for o in orders if o.get("status") != "served"],
         served=[o for o in orders if o.get("status") == "served"],
-        messages=read_csv(MESSAGES_FILE),
+        bookings=[b for b in bookings if b["status"] != "archived"],
+        bookings_archived=[b for b in bookings if b["status"] == "archived"],
+        messages=[m for m in messages if m["status"] != "archived"],
+        messages_archived=[m for m in messages if m["status"] == "archived"],
     )
-
 
 @app.route("/admin/order/<order_id>/<action>", methods=["POST"])
 def order_action(order_id, action):
@@ -843,6 +898,21 @@ def admin_backup():
         headers={"Content-Disposition": f"attachment; filename=blue-savannah-backup-{stamp}.zip"},
     )
 
+
+@app.route("/admin/booking/<row_id>/<action>", methods=["POST"])
+@admin_required
+def booking_action(row_id, action):
+    update_rows(BOOKINGS_FILE, BOOKING_FIELDS, row_id, action,
+                {"confirm": "confirmed", "archive": "archived", "restore": "new"})
+    return redirect(url_for("admin"))
+
+
+@app.route("/admin/message/<row_id>/<action>", methods=["POST"])
+@admin_required
+def message_action(row_id, action):
+    update_rows(MESSAGES_FILE, MESSAGE_FIELDS, row_id, action,
+                {"read": "read", "archive": "archived", "restore": "new"})
+    return redirect(url_for("admin"))
 
 
 if __name__ == "__main__":
