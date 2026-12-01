@@ -3,6 +3,8 @@ import json
 import csv
 import os
 import uuid
+import io
+import zipfile
 from functools import wraps
 from datetime import datetime, timedelta, timezone
 from unittest.mock import DEFAULT
@@ -817,6 +819,29 @@ def admin_orders_count():
     orders = read_csv(ORDERS_FILE)
     return {"count": len([o for o in orders if o.get("status") != "served"])}
 
+
+@app.route("/admin/backup")
+@admin_required
+def admin_backup():
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
+        for path in (BOOKINGS_FILE, ORDERS_FILE, MESSAGES_FILE,
+                     MENU_FILE, CONTACTS_FILE, SETTINGS_FILE):
+            if os.path.exists(path):
+                zf.write(path, os.path.basename(path))
+
+        if os.path.isdir(UPLOAD_DIR):
+            for name in os.listdir(UPLOAD_DIR):
+                full = os.path.join(UPLOAD_DIR, name)
+                if os.path.isfile(full):
+                    zf.write(full, os.path.join("uploads", name))
+
+    stamp = datetime.now(CAT).strftime("%Y-%m-%d_%H%M")
+    return Response(
+        buffer.getvalue(),
+        mimetype="application/zip",
+        headers={"Content-Disposition": f"attachment; filename=blue-savannah-backup-{stamp}.zip"},
+    )
 
 
 
