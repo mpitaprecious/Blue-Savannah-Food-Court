@@ -435,6 +435,73 @@ def spam_problem(kind):
         return "Too many submissions from your connection. Please try again later."
     return None
 
+def to_int(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0
+
+
+def order_items(order):
+    """List of (dish name, quantity) for one order."""
+    try:
+        lines = json.loads(order.get("lines") or "[]")
+    except ValueError:
+        lines = []
+    if lines:
+        return [(l["name"], to_int(l.get("qty"))) for l in lines]
+
+    # older orders only have text like "2 x Pizza; 1 x Burger"
+    result = []
+    for part in (order.get("items") or "").split("; "):
+        if " x " in part:
+            qty, name = part.split(" x ", 1)
+            if qty.isdigit():
+                result.append((name, int(qty)))
+    return result
+
+
+def sales_summary(orders, day):
+    todays = [o for o in orders if (o.get("created") or "").startswith(day)]
+
+    counts = {}
+    for o in todays:
+        for name, qty in order_items(o):
+            counts[name] = counts.get(name, 0) + qty
+
+    by_service = {}
+    for o in todays:
+        service = o.get("service") or "Pickup"
+        by_service[service] = by_service.get(service, 0) + 1
+
+    return {
+        "count": len(todays),
+        "total": sum(to_int(o.get("total")) for o in todays),
+        "top": sorted(counts.items(), key=lambda x: x[1], reverse=True)[:5],
+        "by_service": by_service,
+    }
+
+
+def daily_totals(orders, days=7):
+    now = datetime.now(CAT)
+    rows = []
+    for i in range(days):
+        day = (now - timedelta(days=i)).strftime("%Y-%m-%d")
+        day_orders = [o for o in orders if (o.get("created") or "").startswith(day)]
+        rows.append({
+            "day": day,
+            "count": len(day_orders),
+            "total": sum(to_int(o.get("total")) for o in day_orders),
+        })
+    return rows
+
+
+
+
+
+
+
+
 # ---------- PUBLIC PAGES ----------
 
 @app.route("/")
@@ -510,6 +577,8 @@ def order():
         total = 0
         for group in menu:
             for dish in group["dishes"]:
+                if not dish.get("available", True):
+                    continue
                 qty_text = request.form.get(f"qty_{dish['id']}", "0")
                 qty = int(qty_text) if qty_text.isdigit() else 0
                 if 0 < qty <= 20:
@@ -620,6 +689,9 @@ def admin():
     orders = read_csv(ORDERS_FILE)
     bookings = load_rows(BOOKINGS_FILE, BOOKING_FIELDS)
     messages = load_rows(MESSAGES_FILE, MESSAGE_FIELDS)
+    summary = sales_summary(orders, datetime.now(CAT).strftime("%Y-%m-%d")),
+    week = daily_totals(orders),
+
     return render_template(
         "admin.html",
         orders=[o for o in orders if o.get("status") != "served"],
@@ -980,10 +1052,19 @@ def message_action(row_id, action):
                 {"read": "read", "archive": "archived", "restore": "new"})
     return redirect(url_for("admin"))
 
-@app.route("/whoami")
-def whoami():
-    return {"remote_addr": request.remote_addr,
-            "x_forwarded_for": request.headers.get("X-Forwarded-For")}
+@app.route("/admin/menu/<dish_id>/toggle", methods=["POST"])
+@admin_required
+def admin_menu_toggle(dish_id):
+    menu = load_menu()
+    for group in menu:
+        for dish in group["dishes"]:
+            if dish["id"] == dish_id:
+                dish["available"] = not dish.get("available", True)
+                save_menu(menu)
+                state = "available" if dish["available"] else "sold out"
+                flash(f"{dish['name']} marked {state}.")
+                return redirect(url_for("admin_menu"))
+    return redirect(url_for("admin_menu"))
 
 
 if __name__ == "__main__":

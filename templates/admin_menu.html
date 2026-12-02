@@ -8,7 +8,7 @@
     <a href="/admin">&larr; Back to dashboard</a>
 
     {% with messages = get_flashed_messages() %}
-        {% for m in messages %}<p class="success">{{ m }}</p>{% endfor %}
+    {% for m in messages %}<p class="success">{{ m }}</p>{% endfor %}
     {% endwith %}
 
     <div class="form-box add-dish">
@@ -17,7 +17,8 @@
             <label>Category *</label>
             <input type="text" name="category" list="cats" required>
             <datalist id="cats">
-                {% for g in menu %}<option value="{{ g.category }}">{% endfor %}
+                {% for g in menu %}
+                <option value="{{ g.category }}">{% endfor %}
             </datalist>
 
             <label>Dish name *</label>
@@ -39,10 +40,19 @@
     {% for group in menu %}
     <h2>{{ group.category }}</h2>
     {% for dish in group.dishes %}
+    {% set available = dish.get("available", true) %}
     <div class="dish-edit">
         {% if dish.image %}
         <img class="dish-img" src="{{ url_for('static', filename=dish.image) }}" alt="">
         {% endif %}
+
+        {% if not available %}<span class="badge-sold">Sold out</span>{% endif %}
+        <form method="POST" action="/admin/menu/{{ dish.id }}/toggle">
+            <button class="btn-small {{ '' if available else 'btn-ok' }}">
+                {{ "Mark sold out" if available else "Mark available" }}
+            </button>
+        </form>
+
         <form method="POST" action="/admin/menu/{{ dish.id }}/update" enctype="multipart/form-data">
             <input type="text" name="name" value="{{ dish.name }}" required>
             <input type="text" name="desc" value="{{ dish.desc }}">
@@ -50,6 +60,7 @@
             <input type="file" name="image" accept="image/*">
             <button class="btn-small btn-ok">Save</button>
         </form>
+
         <form method="POST" action="/admin/menu/{{ dish.id }}/delete"
               onsubmit="return confirm('Delete this dish?')">
             <button class="btn-small btn-danger">Delete</button>

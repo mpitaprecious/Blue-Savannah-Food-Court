@@ -164,6 +164,52 @@
         <button id="alert-btn" class="btn-small btn-ok" type="button">Turn on order alerts</button>
     </p>
     <div id="orders-area">
+        <h2>Today's Sales</h2>
+        <div class="summary">
+            <div class="stat">
+                <span class="stat-num">{{ summary.count }}</span>
+                <span>Orders today</span>
+            </div>
+            <div class="stat">
+                <span class="stat-num">MK {{ "{:,}".format(summary.total) }}</span>
+                <span>Takings today</span>
+            </div>
+            {% for service, n in summary.by_service.items() %}
+            <div class="stat">
+                <span class="stat-num">{{ n }}</span>
+                <span>{{ service }}</span>
+            </div>
+            {% endfor %}
+        </div>
+
+        <h3>Best sellers today</h3>
+        {% if summary.top %}
+        <ol>
+            {% for name, qty in summary.top %}
+            <li>{{ name }} - {{ qty }} sold</li>
+            {% endfor %}
+        </ol>
+        {% else %}
+        <p>No orders yet today.</p>
+        {% endif %}
+
+        <h3>Last 7 days</h3>
+        <div class="table-wrap">
+            <table>
+                <tr>
+                    <th>Day</th>
+                    <th>Orders</th>
+                    <th>Takings (MK)</th>
+                </tr>
+                {% for d in week %}
+                <tr>
+                    <td>{{ d.day }}</td>
+                    <td>{{ d.count }}</td>
+                    <td>{{ "{:,}".format(d.total) }}</td>
+                </tr>
+                {% endfor %}
+            </table>
+        </div>
 
 
         <h2>New Orders ({{ orders|length }})</h2>
