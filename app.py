@@ -208,12 +208,7 @@ app.jinja_env.globals["order_progress"] = order_progress
 
 @app.context_processor
 def inject_globals():
-    number = WHATSAPP_NUMBER
-    for c in load_contacts():
-        if c["type"] == "whatsapp" and whatsapp_digits(c["value"]):
-            number = whatsapp_digits(c["value"])
-            break
-    return {"whatsapp": number}
+    return {"whatsapp": business_whatsapp()}
 
 
 def save_contacts(contacts):
@@ -499,6 +494,14 @@ def daily_totals(orders, days=7):
         })
     return rows
 
+def business_whatsapp():
+    for c in load_contacts():
+        if c["type"] == "whatsapp" and whatsapp_digits(c["value"]):
+            return whatsapp_digits(c["value"])
+    return WHATSAPP_NUMBER
+
+
+
 
 # ---------- PUBLIC PAGES ----------
 
@@ -557,6 +560,7 @@ def booking():
 def order():
     message = None
     error = None
+    wa_order_link = None
     order_id = None
     menu = load_menu()
 
@@ -608,8 +612,20 @@ def order():
             })
             save_orders(rows)
             message = f"Thank you {name}! Order received. Total: MK {total:,}. Your order code is {order_id}."
+            summary_text = (
+                f"New order {order_id}\n"
+                f"Name: {name}\n"
+                f"Phone: {phone}\n"
+                f"Service: {service}\n"
+                + (f"Address: {address}\n" if service == "Delivery" else "")
+                + "\n".join(chosen)
+                + f"\nTotal: MK {total:,}"
+            )
+            wa_order_link = f"https://wa.me/{business_whatsapp()}?text={quote(summary_text)}"
 
-    return render_template("order.html", menu=menu, message=message, error=error, order_id=order_id)
+    return render_template("order.html", menu=menu, message=message, error=error,
+                           order_id=order_id, wa_order_link=wa_order_link)
+
 
 
 @app.route("/track", methods=["GET", "POST"])

@@ -8,6 +8,10 @@
 
     {% if message %}<p class="success">{{ message }}</p>{% endif %}
     {% if order_id %}<p><a class="btn" href="/track/{{ order_id }}">Track my order</a></p>{% endif %}
+    {% if wa_order_link %}
+    <p><a class="btn btn-whatsapp" target="_blank" href="{{ wa_order_link }}">Send order on WhatsApp</a></p>
+    <p class="hint">Tap to send your order details to us on WhatsApp so we can start preparing it faster.</p>
+    {% endif %}
     {% if error %}<p class="error">{{ error }}</p>{% endif %}
 
     <form method="POST">

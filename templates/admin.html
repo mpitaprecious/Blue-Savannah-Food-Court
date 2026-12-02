@@ -247,6 +247,9 @@
                     </td>
                     <td class="actions">
                         <a class="btn-small btn-ok" href="/admin/order/{{ o.id }}/receipt">Receipt</a>
+                        {% set wa = wa_link(o.phone, "Hello " ~ o.name ~ ", your order " ~ o.id ~ " at Blue Savannah
+                        Food Court is ready. Thank you!") %}
+                        {% if wa %}<a class="btn-small" target="_blank" href="{{ wa }}">WhatsApp</a>{% endif %}
                         <form method="POST" action="/admin/order/{{ o.id }}/serve">
                             <button class="btn-small btn-ok">Done</button>
                         </form>
