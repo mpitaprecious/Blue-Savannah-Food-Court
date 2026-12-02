@@ -17,9 +17,9 @@ import secrets
 from werkzeug.security import generate_password_hash, check_password_hash
 from itsdangerous import URLSafeSerializer, BadSignature
 
-
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CAT = timezone(timedelta(hours=2))
+
 
 def load_secret_key():
     env_key = os.environ.get("SECRET_KEY")
@@ -37,14 +37,14 @@ def load_secret_key():
 
 app = Flask(__name__)
 app.secret_key = load_secret_key()
-ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD")   # first-time password only
-app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024 # MAX UPLOAD 8MB
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD")  # first-time password only
+app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024  # MAX UPLOAD 8MB
 
-WHATSAPP_NUMBER = "265883341565"   # your real number, international format
+WHATSAPP_NUMBER = "265883341565"  # your real number, international format
 ADMIN_FILE = os.path.join(BASE_DIR, "admin.json")
-BOOKINGS_FILE =os.path.join(BASE_DIR, "bookings.csv")
-ORDERS_FILE =os.path.join(BASE_DIR, "orders.csv")
-MESSAGES_FILE =os.path.join(BASE_DIR,  "messages.csv")
+BOOKINGS_FILE = os.path.join(BASE_DIR, "bookings.csv")
+ORDERS_FILE = os.path.join(BASE_DIR, "orders.csv")
+MESSAGES_FILE = os.path.join(BASE_DIR, "messages.csv")
 LOGIN_FILE = os.path.join(BASE_DIR, "login_attempts.json")
 MAX_ATTEMPTS = 5
 LOCK_MINUTES = 10
@@ -54,31 +54,33 @@ UPLOAD_DIR = os.path.join(BASE_DIR, "static", "uploads")
 ALLOWED_EXT = {"png", "jpn", "jpeg", "webp"}
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
-
 # ---------- DATA ----------
 
 # Paste your own MENU block here (with your "image" file names)
 DEFAULT_MENU = [
     {"category": "Burgers & Rolls", "dishes": [
-        {"name": "Burger with Chips", "desc": "Juicy burger served with chips", "price": 5500, "image": "project2.png" },
-        {"name": "Takataka Roll", "desc": "Rolled and filled, a local favourite", "price": 3500,  "image": "project1.png"},
+        {"name": "Burger with Chips", "desc": "Juicy burger served with chips", "price": 5500, "image": "project2.png"},
+        {"name": "Takataka Roll", "desc": "Rolled and filled, a local favourite", "price": 3500,
+         "image": "project1.png"},
     ]},
     {"category": "Chicken & Chips", "dishes": [
-        {"name": "Chicken & Chips", "desc": "Freshly prepared chicken paired with potato chips", "price": 6500,  "image": "project3.png"},
+        {"name": "Chicken & Chips", "desc": "Freshly prepared chicken paired with potato chips", "price": 6500,
+         "image": "project3.png"},
     ]},
     {"category": "Pizza", "dishes": [
-        {"name": "Pizza", "desc": "Hot pizza options", "price": 9000,  "image": "project2.png"},
+        {"name": "Pizza", "desc": "Hot pizza options", "price": 9000, "image": "project2.png"},
     ]},
     {"category": "Local & Traditional Dishes", "dishes": [
         {"name": "Nsima", "desc": "Traditional Malawian meal", "price": 4000},
         {"name": "Chambo Fish", "desc": "Traditional Malawian meal with chambo", "price": 7000},
     ]},
     {"category": "Specialty / Main Meals", "dishes": [
-        {"name": "Colazone Meals", "desc": "Our signature main meals", "price": 16000,  "image": "project5.png"},
+        {"name": "Colazone Meals", "desc": "Our signature main meals", "price": 16000, "image": "project5.png"},
         {"name": "Grilled Meats", "desc": "Flame-grilled to order", "price": 8000},
-        {"name": "Breakf    ast", "desc": "Various breakfast options", "price": 4500,  "image": "project6.png"},
+        {"name": "Breakf    ast", "desc": "Various breakfast options", "price": 4500, "image": "project6.png"},
     ]},
 ]
+
 
 # Give every dish a unique id (used by the order form)
 def save_menu(menu):
@@ -122,6 +124,7 @@ def admin_required(f):
         if not session.get("admin"):
             return redirect(url_for("admin"))
         return f(*args, **kwargs)
+
     return wrapper
 
 
@@ -150,7 +153,6 @@ DEFAULT_CONTACTS = [
     {"type": "email", "label": "Email", "value": "info@bluesavannahfoodcourt.com"},
     {"type": "other", "label": "Address", "value": "Your address here"},
 ]
-
 
 ORDER_FIELDS = ["id", "created", "name", "phone", "service", "address", "items", "total", "status", "lines"]
 SERVICES = ["Pickup", "Eat in", "Delivery"]
@@ -204,7 +206,6 @@ def order_progress(order):
 app.jinja_env.globals["order_progress"] = order_progress
 
 
-
 @app.context_processor
 def inject_globals():
     number = WHATSAPP_NUMBER
@@ -213,6 +214,7 @@ def inject_globals():
             number = whatsapp_digits(c["value"])
             break
     return {"whatsapp": number}
+
 
 def save_contacts(contacts):
     with open(CONTACTS_FILE, "w", encoding="utf-8") as f:
@@ -233,7 +235,7 @@ def load_contacts():
 def whatsapp_digits(value):
     digits = "".join(ch for ch in value if ch.isdigit())
     if digits.startswith("0"):
-        digits = "265" + digits[1:]      # Malawi country code
+        digits = "265" + digits[1:]  # Malawi country code
     return digits
 
 
@@ -252,6 +254,7 @@ def contact_link(c):
 
 
 app.jinja_env.globals["contact_link"] = contact_link
+
 
 def get_password_hash():
     if os.path.exists(ADMIN_FILE):
@@ -272,8 +275,6 @@ def check_admin_password(password):
 def set_admin_password(new_password):
     with open(ADMIN_FILE, "w", encoding="utf-8") as f:
         json.dump({"password_hash": generate_password_hash(new_password)}, f)
-
-
 
 
 def load_attempts():
@@ -318,9 +319,11 @@ def clear_failures(ip):
         del data[ip]
         save_attempts(data)
 
+
 def save_settings(settings):
-    with open(SETTINGS_FILE, "w", encoding="utf-8" ) as f:
+    with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
         json.dump(settings, f, indent=2, ensure_ascii=False)
+
 
 def load_settings():
     settings = copy.deepcopy(DEFAULT_SETTINGS)
@@ -336,6 +339,7 @@ def admin_required_json(f):
         if not session.get("admin"):
             return {"error": "login"}, 401
         return f(*args, **kwargs)
+
     return wrapper
 
 
@@ -379,7 +383,6 @@ def wa_link(phone, text):
 
 app.jinja_env.globals["wa_link"] = wa_link
 
-
 serializer = URLSafeSerializer(app.secret_key, salt="form-token")
 app.jinja_env.globals["form_token"] = lambda: serializer.dumps(int(time.time()))
 
@@ -387,18 +390,18 @@ app.jinja_env.globals["form_token"] = lambda: serializer.dumps(int(time.time()))
 def client_ip():
     forwarded = request.headers.get("X-Forwarded-For", "")
     if forwarded:
-        return forwarded.split(",")[-1].strip()   # last entry is added by the host's own proxy
+        return forwarded.split(",")[-1].strip()  # last entry is added by the host's own proxy
     return request.remote_addr or "unknown"
 
 
 def looks_like_spam():
-    if request.form.get("company_site"):          # the hidden trap box
+    if request.form.get("company_site"):  # the hidden trap box
         return True
     try:
         opened = serializer.loads(request.form.get("form_token", ""))
     except BadSignature:
         return True
-    return time.time() - opened < 3               # submitted too fast
+    return time.time() - opened < 3  # submitted too fast
 
 
 def rate_limited(kind):
@@ -434,6 +437,7 @@ def spam_problem(kind):
     if rate_limited(kind):
         return "Too many submissions from your connection. Please try again later."
     return None
+
 
 def to_int(value):
     try:
@@ -496,12 +500,6 @@ def daily_totals(orders, days=7):
     return rows
 
 
-
-
-
-
-
-
 # ---------- PUBLIC PAGES ----------
 
 @app.route("/")
@@ -554,6 +552,7 @@ def booking():
 
     return render_template("booking.html", message=message, error=error)
 
+
 @app.route("/order", methods=["GET", "POST"])
 def order():
     message = None
@@ -583,7 +582,7 @@ def order():
                 qty = int(qty_text) if qty_text.isdigit() else 0
                 if 0 < qty <= 20:
                     chosen.append(f"{qty} x {dish['name']}"),
-                    lines.append({"name": dish["name"],"qty": qty, "price": dish["price"]})
+                    lines.append({"name": dish["name"], "qty": qty, "price": dish["price"]})
                     total += qty * dish["price"]
 
         if not name or not phone:
@@ -629,6 +628,7 @@ def track_order(order_id):
         return render_template("track.html", order=None, error="We could not find that order code."), 404
     return render_template("track.html", order=order, error=None)
 
+
 @app.route("/contact", methods=["GET", "POST"])
 def contact():
     message = None
@@ -658,6 +658,7 @@ def contact():
             message = f"Thank you {name}! We received your message."
 
     return render_template("contact.html", contacts=load_contacts(), message=message, error=error)
+
 
 # ---------- ADMIN ----------
 @app.route("/admin", methods=["GET", "POST"])
@@ -689,8 +690,8 @@ def admin():
     orders = read_csv(ORDERS_FILE)
     bookings = load_rows(BOOKINGS_FILE, BOOKING_FIELDS)
     messages = load_rows(MESSAGES_FILE, MESSAGE_FIELDS)
-    summary = sales_summary(orders, datetime.now(CAT).strftime("%Y-%m-%d")),
-    week = daily_totals(orders),
+    summary = sales_summary(orders, datetime.now(CAT).strftime("%Y-%m-%d"))
+    week = daily_totals(orders)
 
     return render_template(
         "admin.html",
@@ -700,7 +701,10 @@ def admin():
         bookings_archived=[b for b in bookings if b["status"] == "archived"],
         messages=[m for m in messages if m["status"] != "archived"],
         messages_archived=[m for m in messages if m["status"] == "archived"],
+        summary=summary,
+        week=week,
     )
+
 
 @app.route("/admin/order/<order_id>/<action>", methods=["POST"])
 def order_action(order_id, action):
@@ -729,7 +733,6 @@ def order_action(order_id, action):
 def admin_logout():
     session.pop("admin", None)
     return redirect(url_for("home"))
-
 
 
 @app.route("/admin/menu")
@@ -808,7 +811,7 @@ def admin_menu_delete(dish_id):
     menu = load_menu()
     for group in menu:
         group["dishes"] = [d for d in group["dishes"] if d["id"] != dish_id]
-    menu = [g for g in menu if g["dishes"]]   # drop empty categories
+    menu = [g for g in menu if g["dishes"]]  # drop empty categories
     save_menu(menu)
     flash("Dish deleted.")
     return redirect(url_for("admin_menu"))
@@ -1051,6 +1054,7 @@ def message_action(row_id, action):
     update_rows(MESSAGES_FILE, MESSAGE_FIELDS, row_id, action,
                 {"read": "read", "archive": "archived", "restore": "new"})
     return redirect(url_for("admin"))
+
 
 @app.route("/admin/menu/<dish_id>/toggle", methods=["POST"])
 @admin_required
