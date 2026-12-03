@@ -15,6 +15,13 @@
     {% if wa_order_link %}
     <p><a class="btn btn-whatsapp" target="_blank" href="{{ wa_order_link }}">Send order on WhatsApp</a></p>
     <p class="hint">Tap to send your order details to us on WhatsApp so we can start preparing it faster.</p>
+        {% if pay_info %}
+    <div class="pay-box">
+        <strong>How to pay by mobile money</strong>
+        <p>{{ pay_info }}</p>
+        <p>Use your order code as the reference, then send the payment confirmation to us on WhatsApp.</p>
+    </div>
+    {% endif %}
     {% endif %}
     {% if error %}<p class="error">{{ error }}</p>{% endif %}
 
@@ -59,6 +66,12 @@
             <option>Pickup</option>
             <option>Eat in</option>
             <option>Delivery</option>
+        </select>
+
+        <label>Payment</label>
+        <select name="payment">
+            <option value="Cash">Cash on pickup / delivery</option>
+            <option value="Mobile money">Mobile money (Airtel Money / TNM Mpamba)</option>
         </select>
 
         <div id="address-box" style="display:none;">

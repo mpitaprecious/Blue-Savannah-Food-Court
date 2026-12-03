@@ -103,6 +103,7 @@
                 <th>Message</th>
                 <th>Status</th>
                 <th>Actions</th>
+
             </tr>
             {% for m in messages|reverse %}
             <tr>
@@ -174,6 +175,10 @@
                 <span class="stat-num">MK {{ "{:,}".format(summary.total) }}</span>
                 <span>Takings today</span>
             </div>
+            <div class="stat">
+                <span class="stat-num">MK {{ "{:,}".format(summary.paid_total) }}</span>
+                <span>Paid so far</span>
+            </div>
             {% for service, n in summary.by_service.items() %}
             <div class="stat">
                 <span class="stat-num">{{ n }}</span>
@@ -222,6 +227,7 @@
                     <th>Service</th>
                     <th>Items</th>
                     <th>Total (MK)</th>
+                    <th>Payment</th>
                     <th>Status</th>
                     <th>Actions</th>
                 </tr>
@@ -234,6 +240,18 @@
                     <td>{{ o['items'] }}</td>
                     <td>{{ o.total }}</td>
                     <td>
+                        {{ o.payment or "Cash" }}<br>
+                        {% if o.paid == "yes" %}<span class="paid-tag">Paid</span>{% else %}<span class="unpaid-tag">Unpaid</span>{%
+                        endif %}
+                    </td>
+                    <td>
+
+                        <form method="POST" action="/admin/order/{{ o.id }}/paid">
+                            <button class="btn-small {{ '' if o.paid == 'yes' else 'btn-ok' }}">{{ "Mark unpaid" if
+                                o.paid == "yes" else "Mark paid" }}
+                            </button>
+                        </form>
+
                         <form method="POST" action="/admin/order/{{ o.id }}/status">
                             <select name="status">
                                 {% for s in order_progress(o) %}
@@ -273,8 +291,10 @@
                     <th>Service</th>
                     <th>Items</th>
                     <th>Total (MK)</th>
+                    <th>Payment</th>
                     <th>Status</th>
                     <th>Actions</th>
+
                 </tr>
                 {% for o in served|reverse %}
                 <tr>
@@ -284,6 +304,11 @@
                     <td>{{ o.service }}{% if o.address %}<br><small>{{ o.address }}</small>{% endif %}</td>
                     <td>{{ o['items'] }}</td>
                     <td>{{ o.total }}</td>
+                    <td>
+                        {{ o.payment or "Cash" }}<br>
+                        {% if o.paid == "yes" %}<span class="paid-tag">Paid</span>{% else %}<span class="unpaid-tag">Unpaid</span>{%
+                        endif %}
+                    </td>
                     <td>{{ order_progress(o)[-1].label }}</td>
                     <td class="actions">
                         <a class="btn-small btn-ok" href="/admin/order/{{ o.id }}/receipt">Receipt</a>

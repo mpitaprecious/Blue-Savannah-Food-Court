@@ -8,18 +8,20 @@
     {% if error %}<p class="error">{{ error }}</p>{% endif %}
 
     {% if order %}
-        <p><strong>Order code:</strong> {{ order.id }}</p>
-        <p><strong>Service:</strong> {{ order.service }}</p>
-        <p><strong>Items:</strong> {{ order['items'] }}</p>
-        <p><strong>Total:</strong> MK {{ order.total }}</p>
+    <p><strong>Order code:</strong> {{ order.id }}</p>
+    <p><strong>Service:</strong> {{ order.service }}</p>
+    <p><strong>Items:</strong> {{ order['items'] }}</p>
+    <p><strong>Total:</strong> MK {{ order.total }}</p>
+    <p><strong>Payment:</strong> {{ order.payment or "Cash" }} - {{ "Paid" if order.paid == "yes" else "Not paid yet" }}
+    </p>
 
-        <ul class="steps">
-            {% for step in order_progress(order) %}
-            <li class="{{ step.state }}">{{ step.label }}</li>
-            {% endfor %}
-        </ul>
-        <p class="hint">This page refreshes by itself every 30 seconds.</p>
-        <script>setTimeout(function () { location.reload(); }, 30000);</script>
+    <ul class="steps">
+        {% for step in order_progress(order) %}
+        <li class="{{ step.state }}">{{ step.label }}</li>
+        {% endfor %}
+    </ul>
+    <p class="hint">This page refreshes by itself every 30 seconds.</p>
+    <script>setTimeout(function () { location.reload(); }, 30000);</script>
     {% endif %}
 
     <h2>Find an order</h2>

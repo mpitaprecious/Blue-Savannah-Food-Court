@@ -361,3 +361,16 @@ a.btn-small { text-decoration: none; display: inline-block; }
 }
 .is-open { background: #d4edda; color: #155724; }
 .is-closed { background: #f8d7da; color: #721c24; }
+
+.pay-box {
+    background: #e9f4f8;
+    border-left: 4px solid #1d3b6f;
+    padding: 12px;
+    border-radius: 6px;
+    margin: 10px 0;
+}
+.pay-box p { white-space: pre-line; margin: 6px 0; }
+
+.paid-tag, .unpaid-tag { padding: 2px 8px; border-radius: 10px; font-size: 0.8rem; font-weight: bold; }
+.paid-tag { background: #d4edda; color: #155724; }
+.unpaid-tag { background: #f8d7da; color: #721c24; }

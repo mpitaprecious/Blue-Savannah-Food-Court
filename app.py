@@ -137,6 +137,7 @@ DEFAULT_SETTINGS = {
     "close_time": "21:00",
     "location": "Mangochi Town",
     "featured": ["Taka Taka Roll", "Wings & Chips", "Pizza", "Burgers", "Colazone"],
+    "payment_info": "Airtel Money: 0999 000 000 (Account name)\nTNM Mpamba: 0888 000 000 (Account name)",
 
 }
 
@@ -162,6 +163,9 @@ BOOKING_FIELDS = ["id", "created", "name", "phone", "date", "time", "guests", "n
 MESSAGE_FIELDS = ["id", "created", "name", "email", "message", "status"]
 RATE_FILE = os.path.join(BASE_DIR, "rate_limits.json")
 RATE_LIMITS = {"order": (30, 3600), "booking": (15, 3600), "contact": (10, 3600)}  # (max, seconds)
+ORDER_FIELDS = ["id", "created", "name", "phone", "service", "address", "items", "total", "status", "lines", "payment",
+                "paid"]
+PAYMENT_METHODS = ["Cash", "Mobile money"]
 
 
 # ---------- HELPERS ----------
@@ -480,6 +484,7 @@ def sales_summary(orders, day):
         "total": sum(to_int(o.get("total")) for o in todays),
         "top": sorted(counts.items(), key=lambda x: x[1], reverse=True)[:5],
         "by_service": by_service,
+        "paid_total": sum(to_int(o.get("total")) for o in todays if o.get("paid") == "yes"),
     }
 
 
@@ -601,6 +606,7 @@ def order():
     message = None
     error = None
     wa_order_link = None
+    pay_info = None
     order_id = None
     menu = load_menu()
 
@@ -618,6 +624,10 @@ def order():
         chosen = []
         lines = []
         total = 0
+        payment = request.form.get("payment", "Cash")
+        if payment not in PAYMENT_METHODS:
+            payment = "Cash"
+
         for group in menu:
             for dish in group["dishes"]:
                 if not dish.get("available", True):
@@ -649,6 +659,8 @@ def order():
                 "total": total,
                 "status": "new",
                 "lines": json.dumps(lines),
+                "payment": payment,
+                "paid": "",
             })
             save_orders(rows)
             message = f"Thank you {name}! Order received. Total: MK {total:,}. Your order code is {order_id}."
@@ -657,14 +669,16 @@ def order():
                     f"Name: {name}\n"
                     f"Phone: {phone}\n"
                     f"Service: {service}\n"
+                    f"Payment: {payment}\n"
                     + (f"Address: {address}\n" if service == "Delivery" else "")
                     + "\n".join(chosen)
                     + f"\nTotal: MK {total:,}"
             )
             wa_order_link = f"https://wa.me/{business_whatsapp()}?text={quote(summary_text)}"
+            pay_info = load_settings().get("payment_info", "") if payment == "Mobile money" else None
 
     return render_template("order.html", menu=menu, message=message, error=error,
-                           order_id=order_id, wa_order_link=wa_order_link)
+                           order_id=order_id, wa_order_link=wa_order_link, pay_info=pay_info)
 
 
 @app.route("/track", methods=["GET", "POST"])
@@ -776,10 +790,13 @@ def order_action(order_id, action):
                     r["status"] = "served"
                 elif action == "restore":
                     r["status"] = "new"
+                elif action == "paid":
+                    r["paid"] = "" if r.get("paid") == "yes" else "yes"
                 elif action == "status":
                     new_status = request.form.get("status", "")
                     if new_status in [s["key"] for s in order_progress(r)]:
                         r["status"] = new_status
+
     save_orders(rows)
     return redirect(url_for("admin"))
 
@@ -1060,6 +1077,7 @@ def admin_settings():
         settings["location"] = request.form.get("location", "").strip()
         featured_text = request.form.get("featured", "")
         settings["featured"] = [line.strip() for line in featured_text.splitlines() if line.strip()]
+        settings["payment_info"] = request.form.get("payment_info", "").strip()
         save_settings(settings)
         message = "Details saved."
 

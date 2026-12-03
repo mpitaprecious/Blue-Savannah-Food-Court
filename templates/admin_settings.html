@@ -28,6 +28,9 @@
         <label>Homepage favourites (one dish per line)</label>
         <textarea name="featured" rows="6">{{ settings.featured|join("\n") }}</textarea>
 
+        <label>Mobile money instructions (shown to customers who choose mobile money)</label>
+        <textarea name="payment_info" rows="4">{{ settings.payment_info }}</textarea>
+
         <button type="submit" class="btn">Save</button>
     </form>
 </section>
