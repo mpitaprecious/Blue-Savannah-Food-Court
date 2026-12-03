@@ -18,7 +18,7 @@
     {% set available = item.get("available", true) %}
     <div class="menu-item{{ '' if available else ' sold-out' }}">
         {% if item.image %}
-        <img class="dish-img" src="{{ url_for('static', filename= item.image) }}" alt="{{ item.name }}">
+        <img class="dish-img" loading="lazy" src="{{ url_for('static', filename= item.image) }}" alt="{{ item.name }}">
         {% endif %}
         <div class="dish-text">
             <strong>{{ item.name }}</strong>

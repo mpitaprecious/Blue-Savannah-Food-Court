@@ -19,12 +19,18 @@
         <input type="hidden" name="form_token" value="{{ form_token() }}">
         {% for group in menu %}
         <h3 class="category">{{ group.category }}</h3>
+
         {% for dish in group.dishes %}
         {% set available = dish.get("available", true) %}
         <div class="menu-item{{ '' if available else ' sold-out' }}">
-            <div>
+            {% if dish.image %}
+            <img class="dish-img" loading="lazy"
+                 src="{{ url_for('static', filename=dish.image) }}" alt="{{ dish.name }}">
+            {% endif %}
+            <div class="dish-text">
                 <strong>{{ dish.name }}</strong>
-                <p>MK {{ "{:,}".format(dish.price) }}</p>
+                <p>{{ dish.desc }}</p>
+                <p class="price">MK {{ "{:,}".format(dish.price) }}</p>
             </div>
             {% if available %}
             <input class="qty" type="number" min="0" max="20" value="0"
