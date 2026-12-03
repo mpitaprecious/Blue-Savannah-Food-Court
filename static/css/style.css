@@ -343,3 +343,21 @@ a.btn-small { text-decoration: none; display: inline-block; }
 .stat-num { font-size: 1.5rem; font-weight: bold; color: #1d3b6f; }
 
 .btn-whatsapp { background: #25d366; color: white; }
+
+.closed-notice {
+    background: #fff3cd;
+    color: #856404;
+    padding: 12px;
+    border-radius: 6px;
+    margin: 10px 0;
+}
+
+.open-status {
+    display: inline-block;
+    padding: 5px 14px;
+    border-radius: 20px;
+    font-weight: bold;
+    margin-bottom: 12px;
+}
+.is-open { background: #d4edda; color: #155724; }
+.is-closed { background: #f8d7da; color: #721c24; }

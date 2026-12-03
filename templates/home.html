@@ -4,6 +4,12 @@
 <section class="hero">
     <h1>Welcome to Blue Savannah Food Court</h1>
     <p class="tagline">Made to make it for you</p>
+    {% if shop.known %}
+    <p class="open-status {{ 'is-open' if shop.open else 'is-closed' }}">
+        {% if shop.open %}Open now until {{ shop.closes_text }}{% else %}Closed now - opens at {{ shop.opens_text }}{%
+        endif %}
+    </p>
+    {% endif %}
     <p>Malawian favourites meet Indian flavours, all in one place.</p>
     <a class="btn" href="/order">Order Now</a>
     <a class="btn btn-light" href="/booking">Book a Table</a>

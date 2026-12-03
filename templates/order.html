@@ -6,6 +6,10 @@
 <section class="form-box order-box">
     <h1>Place an Order</h1>
 
+    {% if shop.known and not shop.open %}
+    <p class="closed-notice">We're closed right now. We open at {{ shop.opens_text }}. You can still place your order
+        and we'll prepare it when we open.</p>
+    {% endif %}
     {% if message %}<p class="success">{{ message }}</p>{% endif %}
     {% if order_id %}<p><a class="btn" href="/track/{{ order_id }}">Track my order</a></p>{% endif %}
     {% if wa_order_link %}

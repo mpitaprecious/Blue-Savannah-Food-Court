@@ -133,6 +133,8 @@ SETTINGS_FILE = os.path.join(BASE_DIR, "settings.json")
 DEFAULT_SETTINGS = {
     "about": "Blue Savannah Food Court brings Malawian and Indian flavours together under one roof.",
     "hours": "Monday to Sunday, 8:00 AM to 9:00 PM",
+    "open_time": "08:00",
+    "close_time": "21:00",
     "location": "Mangochi Town",
     "featured": ["Taka Taka Roll", "Wings & Chips", "Pizza", "Burgers", "Colazone"],
 
@@ -208,7 +210,7 @@ app.jinja_env.globals["order_progress"] = order_progress
 
 @app.context_processor
 def inject_globals():
-    return {"whatsapp": business_whatsapp()}
+    return {"whatsapp": business_whatsapp(), "shop": shop_status()}
 
 
 def save_contacts(contacts):
@@ -494,6 +496,7 @@ def daily_totals(orders, days=7):
         })
     return rows
 
+
 def business_whatsapp():
     for c in load_contacts():
         if c["type"] == "whatsapp" and whatsapp_digits(c["value"]):
@@ -501,6 +504,43 @@ def business_whatsapp():
     return WHATSAPP_NUMBER
 
 
+def parse_time(text):
+    try:
+        hour, minute = text.split(":")
+        return int(hour) * 60 + int(minute)
+    except (ValueError, AttributeError):
+        return None
+
+
+def format_time(text):
+    minutes = parse_time(text)
+    if minutes is None:
+        return text
+    hour, minute = divmod(minutes, 60)
+    suffix = "AM" if hour < 12 else "PM"
+    return f"{hour % 12 or 12}:{minute:02d} {suffix}"
+
+
+def shop_status():
+    settings = load_settings()
+    opens = parse_time(settings.get("open_time"))
+    closes = parse_time(settings.get("close_time"))
+    if opens is None or closes is None:
+        return {"known": False, "open": True}
+
+    now = datetime.now(CAT)
+    current = now.hour * 60 + now.minute
+    if opens <= closes:
+        is_open = opens <= current < closes
+    else:  # closes after midnight
+        is_open = current >= opens or current < closes
+
+    return {
+        "known": True,
+        "open": is_open,
+        "opens_text": format_time(settings["open_time"]),
+        "closes_text": format_time(settings["close_time"]),
+    }
 
 
 # ---------- PUBLIC PAGES ----------
@@ -613,19 +653,18 @@ def order():
             save_orders(rows)
             message = f"Thank you {name}! Order received. Total: MK {total:,}. Your order code is {order_id}."
             summary_text = (
-                f"New order {order_id}\n"
-                f"Name: {name}\n"
-                f"Phone: {phone}\n"
-                f"Service: {service}\n"
-                + (f"Address: {address}\n" if service == "Delivery" else "")
-                + "\n".join(chosen)
-                + f"\nTotal: MK {total:,}"
+                    f"New order {order_id}\n"
+                    f"Name: {name}\n"
+                    f"Phone: {phone}\n"
+                    f"Service: {service}\n"
+                    + (f"Address: {address}\n" if service == "Delivery" else "")
+                    + "\n".join(chosen)
+                    + f"\nTotal: MK {total:,}"
             )
             wa_order_link = f"https://wa.me/{business_whatsapp()}?text={quote(summary_text)}"
 
     return render_template("order.html", menu=menu, message=message, error=error,
                            order_id=order_id, wa_order_link=wa_order_link)
-
 
 
 @app.route("/track", methods=["GET", "POST"])
@@ -1016,6 +1055,8 @@ def admin_settings():
     if request.method == "POST":
         settings["about"] = request.form.get("about", "").strip()
         settings["hours"] = request.form.get("hours", "").strip()
+        settings["open_time"] = request.form.get("open_time", "").strip()
+        settings["close_time"] = request.form.get("close_time", "").strip()
         settings["location"] = request.form.get("location", "").strip()
         featured_text = request.form.get("featured", "")
         settings["featured"] = [line.strip() for line in featured_text.splitlines() if line.strip()]

@@ -15,6 +15,12 @@
 
         <label>Opening hours</label>
         <input type="text" name="hours" value="{{ settings.hours }}">
+        <label>Opens at (used for the open/closed notice)</label>
+        <input type="time" name="open_time" value="{{ settings.open_time }}">
+
+        <label>Closes at</label>
+        <input type="time" name="close_time" value="{{ settings.close_time }}">
+        <p class="hint">Leave both empty to turn the open/closed notice off.</p>
 
         <label>Address / location</label>
         <input type="text" name="location" value="{{ settings.location }}">
