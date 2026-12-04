@@ -13,3 +13,5 @@ login_attempts.json
 settings.json
 *.zip
 rate_limits.json
+foodcourt.db
+csv_migrated.flag

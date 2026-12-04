@@ -4,6 +4,7 @@ import csv
 import os
 import uuid
 import io
+import sqlite3
 import zipfile
 from functools import wraps
 from datetime import datetime, timedelta, timezone
@@ -157,10 +158,30 @@ DEFAULT_CONTACTS = [
     {"type": "other", "label": "Address", "value": "Your address here"},
 ]
 
-ORDER_FIELDS = ["id", "created", "name", "phone", "service", "address", "items", "total", "status", "lines"]
+ORDER_FIELDS = ["id", "created", "name", "phone", "service", "address", "items", "total", "status", "lines", "payment", "paid"]
 SERVICES = ["Pickup", "Eat in", "Delivery"]
 BOOKING_FIELDS = ["id", "created", "name", "phone", "date", "time", "guests", "notes", "status"]
 MESSAGE_FIELDS = ["id", "created", "name", "email", "message", "status"]
+DB_FILE = os.path.join(BASE_DIR, "foodcourt.db")
+MIGRATION_FLAG = os.path.join(BASE_DIR, "csv_migrated.flag")
+TABLES = {"orders": ORDER_FIELDS, "bookings": BOOKING_FIELDS, "messages": MESSAGE_FIELDS}
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS orders (
+    id TEXT PRIMARY KEY, created TEXT, name TEXT, phone TEXT, service TEXT, address TEXT,
+    items TEXT, total INTEGER DEFAULT 0, status TEXT DEFAULT 'new', lines TEXT,
+    payment TEXT, paid TEXT
+);
+CREATE TABLE IF NOT EXISTS bookings (
+    id TEXT PRIMARY KEY, created TEXT, name TEXT, phone TEXT, date TEXT, time TEXT,
+    guests TEXT, notes TEXT, status TEXT DEFAULT 'new'
+);
+CREATE TABLE IF NOT EXISTS messages (
+    id TEXT PRIMARY KEY, created TEXT, name TEXT, email TEXT, message TEXT,
+    status TEXT DEFAULT 'new'
+);
+"""
+
 RATE_FILE = os.path.join(BASE_DIR, "rate_limits.json")
 RATE_LIMITS = {"order": (30, 3600), "booking": (15, 3600), "contact": (10, 3600)}  # (max, seconds)
 ORDER_FIELDS = ["id", "created", "name", "phone", "service", "address", "items", "total", "status", "lines", "payment",
@@ -175,6 +196,82 @@ def read_csv(filename):
         return []
     with open(filename, newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
+
+
+def db_run(sql, params=(), fetch=False):
+    conn = sqlite3.connect(DB_FILE, timeout=10)
+    conn.row_factory = sqlite3.Row
+    try:
+        cur = conn.execute(sql, params)
+        data = [dict(r) for r in cur.fetchall()] if fetch else None
+        conn.commit()
+        return data
+    finally:
+        conn.close()
+
+
+def check_table(table):
+    if table not in TABLES:
+        raise ValueError("unknown table")
+
+
+def get_rows(table):
+    check_table(table)
+    return db_run(f"SELECT * FROM {table} ORDER BY rowid", fetch=True)
+
+
+def get_row(table, row_id):
+    check_table(table)
+    rows = db_run(f"SELECT * FROM {table} WHERE id = ?", (row_id,), fetch=True)
+    return rows[0] if rows else None
+
+
+def insert_row(table, data):
+    check_table(table)
+    fields = TABLES[table]
+    values = ["" if data.get(f) is None else data.get(f) for f in fields]
+    marks = ", ".join("?" for _ in fields)
+    db_run(f"INSERT INTO {table} ({', '.join(fields)}) VALUES ({marks})", values)
+
+
+def update_row(table, row_id, **changes):
+    check_table(table)
+    fields = [f for f in changes if f in TABLES[table]]
+    if not fields:
+        return
+    sets = ", ".join(f"{f} = ?" for f in fields)
+    db_run(f"UPDATE {table} SET {sets} WHERE id = ?",
+           [changes[f] for f in fields] + [row_id])
+
+
+def delete_row(table, row_id):
+    check_table(table)
+    db_run(f"DELETE FROM {table} WHERE id = ?", (row_id,))
+
+
+def init_db():
+    conn = sqlite3.connect(DB_FILE)
+    conn.executescript(SCHEMA)
+    conn.commit()
+    conn.close()
+
+
+def migrate_csv_once():
+    if os.path.exists(MIGRATION_FLAG):
+        return
+    for table, filename in (("orders", ORDERS_FILE),
+                            ("bookings", BOOKINGS_FILE),
+                            ("messages", MESSAGES_FILE)):
+        for row in read_csv(filename):
+            row = dict(row)
+            row["id"] = row.get("id") or uuid.uuid4().hex[:8]
+            row["status"] = row.get("status") or "new"
+            if table == "orders":
+                row["total"] = to_int(row.get("total"))
+            if get_row(table, row["id"]) is None:
+                insert_row(table, row)
+    with open(MIGRATION_FLAG, "w", encoding="utf-8") as f:
+        f.write("done")
 
 
 def save_orders(rows):
@@ -570,8 +667,9 @@ def booking():
         problem = spam_problem("booking")
         if problem:
             return render_template("booking.html", message=None, error=problem)
-        name = request.form.get("name", "").strip()
-        phone = request.form.get("phone", "").strip()
+
+        name = request.form.get("name", "").strip()[:80]
+        phone = request.form.get("phone", "").strip()[:30]
         date = request.form.get("date", "")
         time = request.form.get("time", "")
         guests = request.form.get("guests", "")
@@ -582,8 +680,7 @@ def booking():
         elif not guests.isdigit() or not (1 <= int(guests) <= 30):
             error = "Number of guests must be between 1 and 30."
         else:
-            rows = load_rows(BOOKINGS_FILE, BOOKING_FIELDS)
-            rows.append({
+            insert_row("bookings", {
                 "id": uuid.uuid4().hex[:8],
                 "created": datetime.now(CAT).strftime("%Y-%m-%d %H:%M"),
                 "name": name,
@@ -594,7 +691,6 @@ def booking():
                 "notes": notes,
                 "status": "new",
             })
-            save_rows(BOOKINGS_FILE, BOOKING_FIELDS, rows)
             message = (f"Thank you {name}! We received your booking request for {guests} "
                        f"on {date} at {time}. We will confirm it with you soon.")
 
@@ -605,29 +701,29 @@ def booking():
 def order():
     message = None
     error = None
+    order_id = None
     wa_order_link = None
     pay_info = None
-    order_id = None
     menu = load_menu()
 
     if request.method == "POST":
         problem = spam_problem("order")
         if problem:
             return render_template("order.html", menu=menu, message=None, error=problem, order_id=None)
+
         name = request.form.get("name", "").strip()[:80]
         phone = request.form.get("phone", "").strip()[:30]
         service = request.form.get("service", "Pickup")
         address = request.form.get("address", "").strip()[:120]
         if service not in SERVICES:
             service = "Pickup"
-
-        chosen = []
-        lines = []
-        total = 0
         payment = request.form.get("payment", "Cash")
         if payment not in PAYMENT_METHODS:
             payment = "Cash"
 
+        chosen = []
+        lines = []
+        total = 0
         for group in menu:
             for dish in group["dishes"]:
                 if not dish.get("available", True):
@@ -635,7 +731,7 @@ def order():
                 qty_text = request.form.get(f"qty_{dish['id']}", "0")
                 qty = int(qty_text) if qty_text.isdigit() else 0
                 if 0 < qty <= 20:
-                    chosen.append(f"{qty} x {dish['name']}"),
+                    chosen.append(f"{qty} x {dish['name']}")
                     lines.append({"name": dish["name"], "qty": qty, "price": dish["price"]})
                     total += qty * dish["price"]
 
@@ -647,8 +743,7 @@ def order():
             error = "Please select at least one item."
         else:
             order_id = uuid.uuid4().hex[:8]
-            rows = read_csv(ORDERS_FILE)
-            rows.append({
+            insert_row("orders", {
                 "id": order_id,
                 "created": datetime.now(CAT).strftime("%Y-%m-%d %H:%M"),
                 "name": name,
@@ -662,8 +757,8 @@ def order():
                 "payment": payment,
                 "paid": "",
             })
-            save_orders(rows)
             message = f"Thank you {name}! Order received. Total: MK {total:,}. Your order code is {order_id}."
+
             summary_text = (
                     f"New order {order_id}\n"
                     f"Name: {name}\n"
@@ -690,14 +785,6 @@ def track():
     return render_template("track.html", order=None, error=None)
 
 
-@app.route("/track/<order_id>")
-def track_order(order_id):
-    order = next((o for o in read_csv(ORDERS_FILE) if o["id"] == order_id.lower()), None)
-    if order is None:
-        return render_template("track.html", order=None, error="We could not find that order code."), 404
-    return render_template("track.html", order=order, error=None)
-
-
 @app.route("/contact", methods=["GET", "POST"])
 def contact():
     message = None
@@ -707,6 +794,7 @@ def contact():
         problem = spam_problem("contact")
         if problem:
             return render_template("contact.html", contacts=load_contacts(), message=None, error=problem)
+
         name = request.form.get("name", "").strip()[:80]
         email = request.form.get("email", "").strip()[:120]
         text = request.form.get("text", "").strip()[:1000]
@@ -714,8 +802,7 @@ def contact():
         if not name or not text:
             error = "Please enter your name and message."
         else:
-            rows = load_rows(MESSAGES_FILE, MESSAGE_FIELDS)
-            rows.append({
+            insert_row("messages", {
                 "id": uuid.uuid4().hex[:8],
                 "created": datetime.now(CAT).strftime("%Y-%m-%d %H:%M"),
                 "name": name,
@@ -723,7 +810,6 @@ def contact():
                 "message": text,
                 "status": "new",
             })
-            save_rows(MESSAGES_FILE, MESSAGE_FIELDS, rows)
             message = f"Thank you {name}! We received your message."
 
     return render_template("contact.html", contacts=load_contacts(), message=message, error=error)
@@ -756,9 +842,9 @@ def admin():
     if not session.get("admin"):
         return render_template("admin_login.html", error=None)
 
-    orders = read_csv(ORDERS_FILE)
-    bookings = load_rows(BOOKINGS_FILE, BOOKING_FIELDS)
-    messages = load_rows(MESSAGES_FILE, MESSAGE_FIELDS)
+    orders = get_rows("orders")
+    bookings = get_rows("bookings")
+    messages = get_rows("messages")
     summary = sales_summary(orders, datetime.now(CAT).strftime("%Y-%m-%d"))
     week = daily_totals(orders)
 
@@ -780,25 +866,51 @@ def order_action(order_id, action):
     if not session.get("admin"):
         return redirect(url_for("admin"))
 
-    rows = read_csv(ORDERS_FILE)
-    if action == "delete":
-        rows = [r for r in rows if r["id"] != order_id]
-    else:
-        for r in rows:
-            if r["id"] == order_id:
-                if action == "serve":
-                    r["status"] = "served"
-                elif action == "restore":
-                    r["status"] = "new"
-                elif action == "paid":
-                    r["paid"] = "" if r.get("paid") == "yes" else "yes"
-                elif action == "status":
-                    new_status = request.form.get("status", "")
-                    if new_status in [s["key"] for s in order_progress(r)]:
-                        r["status"] = new_status
+    order = get_row("orders", order_id)
+    if order is None:
+        return redirect(url_for("admin"))
 
-    save_orders(rows)
+    if action == "delete":
+        delete_row("orders", order_id)
+    elif action == "serve":
+        update_row("orders", order_id, status="served")
+    elif action == "restore":
+        update_row("orders", order_id, status="new")
+    elif action == "paid":
+        update_row("orders", order_id, paid="" if order.get("paid") == "yes" else "yes")
+    elif action == "status":
+        new_status = request.form.get("status", "")
+        if new_status in [s["key"] for s in order_progress(order)]:
+            update_row("orders", order_id, status=new_status)
     return redirect(url_for("admin"))
+
+
+@app.route("/admin/booking/<row_id>/<action>", methods=["POST"])
+@admin_required
+def booking_action(row_id, action):
+    statuses = {"confirm": "confirmed", "archive": "archived", "restore": "new"}
+    if action == "delete":
+        delete_row("bookings", row_id)
+    elif action in statuses:
+        update_row("bookings", row_id, status=statuses[action])
+    return redirect(url_for("admin"))
+
+
+@app.route("/admin/message/<row_id>/<action>", methods=["POST"])
+@admin_required
+def message_action(row_id, action):
+    statuses = {"read": "read", "archive": "archived", "restore": "new"}
+    if action == "delete":
+        delete_row("messages", row_id)
+    elif action in statuses:
+        update_row("messages", row_id, status=statuses[action])
+    return redirect(url_for("admin"))
+
+
+@app.route("/admin/orders/count")
+@admin_required_json
+def admin_orders_count():
+    return {"count": len([o for o in get_rows("orders") if o.get("status") != "served"])}
 
 
 @app.route("/admin/logout")
@@ -944,7 +1056,15 @@ def admin_contacts_delete(contact_id):
 
 
 def get_order(order_id):
-    return next((o for o in read_csv(ORDERS_FILE) if o["id"] == order_id), None)
+    return get_row("orders", order_id)
+
+
+@app.route("/track/<order_id>")
+def track_order(order_id):
+    order = get_row("orders", order_id.lower())
+    if order is None:
+        return render_template("track.html", order=None, error="We could not find that order code."), 404
+    return render_template("track.html", order=order, error=None)
 
 
 def receipt_lines(order):
@@ -1084,11 +1204,25 @@ def admin_settings():
     return render_template("admin_settings.html", settings=settings, message=message)
 
 
-@app.route("/admin/orders/count")
-@admin_required_json
-def admin_orders_count():
-    orders = read_csv(ORDERS_FILE)
-    return {"count": len([o for o in orders if o.get("status") != "served"])}
+def db_snapshot_bytes():
+    tmp_path = os.path.join(BASE_DIR, "snapshot_tmp.db")
+    src = sqlite3.connect(DB_FILE)
+    dst = sqlite3.connect(tmp_path)
+    src.backup(dst)
+    dst.close()
+    src.close()
+    with open(tmp_path, "rb") as f:
+        data = f.read()
+    os.remove(tmp_path)
+    return data
+
+
+def rows_to_csv(table):
+    out = io.StringIO()
+    writer = csv.DictWriter(out, fieldnames=TABLES[table])
+    writer.writeheader()
+    writer.writerows(get_rows(table))
+    return out.getvalue()
 
 
 @app.route("/admin/backup")
@@ -1096,8 +1230,11 @@ def admin_orders_count():
 def admin_backup():
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
-        for path in (BOOKINGS_FILE, ORDERS_FILE, MESSAGES_FILE,
-                     MENU_FILE, CONTACTS_FILE, SETTINGS_FILE):
+        zf.writestr("foodcourt.db", db_snapshot_bytes())
+        for table in TABLES:
+            zf.writestr(f"{table}.csv", rows_to_csv(table))
+
+        for path in (MENU_FILE, CONTACTS_FILE, SETTINGS_FILE):
             if os.path.exists(path):
                 zf.write(path, os.path.basename(path))
 
@@ -1115,22 +1252,6 @@ def admin_backup():
     )
 
 
-@app.route("/admin/booking/<row_id>/<action>", methods=["POST"])
-@admin_required
-def booking_action(row_id, action):
-    update_rows(BOOKINGS_FILE, BOOKING_FIELDS, row_id, action,
-                {"confirm": "confirmed", "archive": "archived", "restore": "new"})
-    return redirect(url_for("admin"))
-
-
-@app.route("/admin/message/<row_id>/<action>", methods=["POST"])
-@admin_required
-def message_action(row_id, action):
-    update_rows(MESSAGES_FILE, MESSAGE_FIELDS, row_id, action,
-                {"read": "read", "archive": "archived", "restore": "new"})
-    return redirect(url_for("admin"))
-
-
 @app.route("/admin/menu/<dish_id>/toggle", methods=["POST"])
 @admin_required
 def admin_menu_toggle(dish_id):
@@ -1145,6 +1266,9 @@ def admin_menu_toggle(dish_id):
                 return redirect(url_for("admin_menu"))
     return redirect(url_for("admin_menu"))
 
+
+init_db()
+migrate_csv_once()
 
 if __name__ == "__main__":
     app.run(debug=True)
