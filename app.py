@@ -40,7 +40,7 @@ app.secret_key = load_secret_key()
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD")  # first-time password only
 app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024  # MAX UPLOAD 8MB
 
-WHATSAPP_NUMBER = "265883341565"  # your real number, international format
+WHATSAPP_NUMBER = "265880000000"  # your real number, international format
 ADMIN_FILE = os.path.join(BASE_DIR, "admin.json")
 BOOKINGS_FILE = os.path.join(BASE_DIR, "bookings.csv")
 ORDERS_FILE = os.path.join(BASE_DIR, "orders.csv")

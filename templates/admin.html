@@ -164,6 +164,20 @@
     <p>
         <button id="alert-btn" class="btn-small btn-ok" type="button">Turn on order alerts</button>
     </p>
+
+    <div class="admin-tools">
+        <input type="search" id="admin-search" class="admin-search"
+               placeholder="Search name, phone, order code or dish...">
+        <select id="admin-show">
+            <option value="all">Show: all orders</option>
+            <option value="unpaid">Unpaid only</option>
+            <option value="paid">Paid only</option>
+            <option value="delivery">Delivery only</option>
+            <option value="pickup">Pickup only</option>
+            <option value="eat in">Eat in only</option>
+        </select>
+    </div>
+
     <div id="orders-area">
         <h2>Today's Sales</h2>
         <div class="summary">
@@ -360,6 +374,7 @@
                     var fresh = doc.getElementById("orders-area");
                     if (fresh) {
                         document.getElementById("orders-area").innerHTML = fresh.innerHTML;
+                                        if (window.applyAdminFilter) { window.applyAdminFilter(); }
                     }
                 });
             }
@@ -379,6 +394,42 @@
             }
 
             setInterval(check, 15000);
+        })();
+    </script>
+
+    <script>
+        (function () {
+            var box = document.getElementById("admin-search");
+            var show = document.getElementById("admin-show");
+
+            function rowText(row) {
+                var clone = row.cloneNode(true);
+                clone.querySelectorAll("select, form, a").forEach(function (el) { el.remove(); });
+                return clone.textContent.toLowerCase();
+            }
+
+            function matchesShow(row, mode) {
+                if (mode === "all") { return true; }
+                if (mode === "unpaid") { return !!row.querySelector(".unpaid-tag"); }
+                if (mode === "paid") { return !!row.querySelector(".paid-tag"); }
+                return rowText(row).indexOf(mode) !== -1;
+            }
+
+            function applyFilter() {
+                var query = box.value.trim().toLowerCase();
+                var mode = show.value;
+                document.querySelectorAll(".admin .table-wrap tr").forEach(function (row) {
+                    if (row.querySelector("th")) { return; }
+                    var okSearch = !query || rowText(row).indexOf(query) !== -1;
+                    var inOrders = !!row.closest("#orders-area");
+                    var okShow = !inOrders || matchesShow(row, mode);
+                    row.style.display = (okSearch && okShow) ? "" : "none";
+                });
+            }
+
+            box.addEventListener("input", applyFilter);
+            show.addEventListener("change", applyFilter);
+            window.applyAdminFilter = applyFilter;
         })();
     </script>
 

@@ -374,3 +374,7 @@ a.btn-small { text-decoration: none; display: inline-block; }
 .paid-tag, .unpaid-tag { padding: 2px 8px; border-radius: 10px; font-size: 0.8rem; font-weight: bold; }
 .paid-tag { background: #d4edda; color: #155724; }
 .unpaid-tag { background: #f8d7da; color: #721c24; }
+
+.admin-tools { display: flex; flex-wrap: wrap; gap: 10px; margin: 15px 0; }
+.admin-search { flex: 1; min-width: 220px; max-width: 420px; padding: 9px; border: 1px solid #ccc; border-radius: 5px; font-size: 1rem; }
+.admin-tools select { padding: 9px; }
